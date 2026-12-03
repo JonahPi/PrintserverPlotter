@@ -31,7 +31,7 @@ Nothing is cut until someone at the plotter scans the code on the display.
 4. Set the plotter to online if it isn't already. Cutting starts.
 5. To stop, press stop on the plotter and delete the file from **Cutting**.
 
-The folder a file is in shows its status:
+Plotting a file workflow:
 
 ```mermaid
 flowchart LR
