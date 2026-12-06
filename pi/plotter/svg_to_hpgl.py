@@ -1,0 +1,185 @@
+"""SVG -> HPGL conversion for the Helocut HSP-1360 (FSD F2-F7).
+
+Axes: plotter X = knife carriage (cutting width), plotter Y = roller feed.
+SVG x -> plotter X, SVG y (down) -> plotter Y (up), so the drawing keeps its orientation.
+"""
+import math
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+
+from svgelements import SVG, Path, Shape, Move, Close
+
+PX_PER_MM = 96 / 25.4  # F2 fallback: 96 px per inch
+REJECT_TAGS = {'text', 'tspan', 'textPath', 'image', 'clipPath', 'mask', 'foreignObject'}
+REJECT_MSG = {
+    'text': 'Convert text to paths', 'tspan': 'Convert text to paths',
+    'textPath': 'Convert text to paths', 'image': 'Images cannot be cut; remove or trace them',
+    'clipPath': 'Release clipping masks before saving', 'mask': 'Release masks before saving',
+    'foreignObject': 'Unsupported content in file',
+}
+
+
+class ConversionError(Exception):
+    """Message is meant for the user (shown in the reason file / display)."""
+
+
+@dataclass
+class Settings:
+    units_per_mm: float = 40.0
+    x_scale: float = 1.0           # per-axis correction for the carriage (calibration pending)
+    y_scale: float = 1.0
+    max_width_mm: float = 1200.0   # TODO: measure on the plotter
+    overlap_mm: float = 1.0
+    blade_offset_mm: float = 0.0   # corner compensation not implemented yet (see FSD 7.2)
+    flatten_tol_mm: float = 0.05
+
+
+def _local(tag):
+    return tag.rsplit('}', 1)[-1]
+
+
+def _check_content(root):
+    for el in root.iter():
+        t = _local(el.tag)
+        if t in REJECT_TAGS:
+            raise ConversionError(REJECT_MSG[t])
+
+
+def _length_to_mm(v):
+    """Parse width/height attr to mm, None if absent or relative."""
+    if not v:
+        return None
+    v = v.strip()
+    for suf, f in (('mm', 1.0), ('cm', 10.0), ('in', 25.4), ('pt', 25.4 / 72),
+                   ('pc', 25.4 / 6), ('px', 25.4 / 96)):
+        if v.endswith(suf):
+            return float(v[:-len(suf)]) * f
+    if v.endswith('%'):
+        return None
+    return float(v) * 25.4 / 96
+
+
+def _flatten(path, tol_px):
+    """Return list of (points, closed) subpaths in user units (px)."""
+    subs, cur, closed = [], [], False
+    for seg in path:
+        if isinstance(seg, Move):
+            if len(cur) > 1:
+                subs.append((cur, closed))
+            cur, closed = [(seg.end.x, seg.end.y)], False
+            continue
+        if isinstance(seg, Close):
+            closed = True
+            if cur and (seg.end.x, seg.end.y) != cur[-1]:
+                cur.append((seg.end.x, seg.end.y))
+            continue
+        n = max(1, min(200, int(math.ceil(seg.length(error=1e-3) / max(tol_px * 8, 1e-6)))))
+        if seg.__class__.__name__ == 'Line':
+            n = 1
+        for i in range(1, n + 1):
+            p = seg.point(i / n)
+            cur.append((p.x, p.y))
+    if len(cur) > 1:
+        subs.append((cur, closed or (cur[0] == cur[-1])))
+    return subs
+
+
+def _area(pts):
+    return 0.5 * sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
+
+
+def _inside(pt, poly):
+    x, y, c = pt[0], pt[1], False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+            c = not c
+    return c
+
+
+def _order_inner_first(subs):
+    """F7: a shape nested inside more other closed shapes is cut earlier."""
+    def depth(i):
+        pts, closed = subs[i]
+        return sum(1 for j, (q, qc) in enumerate(subs)
+                   if j != i and qc and _inside(pts[0], q))
+    return sorted(range(len(subs)), key=lambda i: -depth(i))
+
+
+def _overlap(pts, dist):
+    """Extend a closed outline past its start by `dist` (mm units already applied)."""
+    out, left, prev = list(pts) + [pts[0]], dist, pts[0]
+    for p in pts[1:] + [pts[0]]:
+        d = math.dist(prev, p)
+        if d >= left:
+            t = left / d
+            out.append((prev[0] + (p[0] - prev[0]) * t, prev[1] + (p[1] - prev[1]) * t))
+            return out
+        out.append(p)
+        left -= d
+        prev = p
+    return out
+
+
+def convert(svg_path, s: Settings = Settings()):
+    """Return (hpgl_string, (width_mm, height_mm)). Raises ConversionError."""
+    try:
+        root = ET.parse(svg_path).getroot()
+    except ET.ParseError:
+        raise ConversionError('File is not a valid SVG')
+    if _local(root.tag) != 'svg':
+        raise ConversionError('File is not an SVG')
+    _check_content(root)
+
+    w_mm = _length_to_mm(root.get('width'))
+    h_mm = _length_to_mm(root.get('height'))
+    vb = root.get('viewBox')
+    if vb:
+        vx, vy, vw, vh = [float(v) for v in vb.replace(',', ' ').split()]
+        sx = (w_mm / vw) if w_mm else 25.4 / 96   # mm per user unit
+        sy = (h_mm / vh) if h_mm else sx
+        if w_mm and not h_mm:
+            sy = sx
+    else:
+        sx = sy = 25.4 / 96
+    # svgelements applies viewBox -> width/height itself (px); we only need mm scale.
+    svg = SVG.parse(svg_path, reify=True)
+    mm_per_px = 25.4 / 96
+
+    subs = []
+    for el in svg.elements():
+        if not isinstance(el, Shape):
+            continue
+        if getattr(el, 'values', {}).get('visibility') == 'hidden' or \
+           getattr(el, 'values', {}).get('display') == 'none':
+            continue
+        p = Path(el)
+        p.reify()
+        for pts, closed in _flatten(p, s.flatten_tol_mm / mm_per_px):
+            subs.append(([(x * mm_per_px, y * mm_per_px) for x, y in pts], closed))
+    if not subs:
+        raise ConversionError('No cuttable shapes found in file')
+
+    xs = [x for pts, _ in subs for x, _ in pts]
+    ys = [y for pts, _ in subs for _, y in pts]
+    minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+    width, height = (maxx - minx) * s.x_scale, (maxy - miny) * s.y_scale
+    if width > s.max_width_mm:
+        raise ConversionError(f'Drawing is {width:.0f} mm wide; maximum is {s.max_width_mm:.0f} mm')
+
+    def tf(p):  # F6: origin at lower-left of the drawing, y flipped
+        return ((p[0] - minx) * s.x_scale, (maxy - p[1]) * s.y_scale)
+
+    cmds = ['IN', 'SP1']
+    u = s.units_per_mm
+    for i in _order_inner_first(subs):
+        pts, closed = subs[i]
+        pts = [tf(p) for p in pts]
+        if closed:
+            if pts[0] == pts[-1]:
+                pts = pts[:-1]
+            pts = _overlap(pts, s.overlap_mm)
+        first = pts[0]
+        cmds.append(f'PU{round(first[0]*u)},{round(first[1]*u)}')
+        cmds.append('PD' + ','.join(f'{round(x*u)},{round(y*u)}' for x, y in pts[1:]))
+    cmds += ['PU0,0', 'SP0']
+    return ';'.join(cmds) + ';', (width, height)
