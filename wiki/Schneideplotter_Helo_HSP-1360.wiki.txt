@@ -1,0 +1,193 @@
+__TOC__
+
+== Kurz erklärt ==
+Mit dem Schneideplotter Helo HSP-1360 schneidest du Folie nach einer SVG-Datei. Du brauchst dafür '''keine Software''' auf dem Plotter-PC: Du legst die Datei in einen Netzwerkordner, scannst am Plotter einen QR-Code mit dem Handy und tippst auf ''Start''. Geschnitten wird erst, wenn jemand am Plotter steht und das bestätigt.
+
+{| class="wikitable"
+! Schritt !! Was du tust
+|-
+| 1 || SVG-Datei vorbereiten (Text in Pfade umwandeln)
+|-
+| 2 || Datei in den Ordner '''Drop here''' kopieren
+|-
+| 3 || Folie einlegen und Startpunkt am Plotter setzen
+|-
+| 4 || QR-Code am Display scannen und auf ''Start'' tippen
+|-
+| 5 || Plotter auf ONLINE stellen – der Schnitt beginnt
+|}
+
+== Kosten ==
+Die Benutzung des Schneideplotter Helo HSP-1360 kostet
+
+2.50.- je angebrochene 1/2 Stunde (ohne Material)
+
+Preise für Folien sind am Folien-Cutter angeschlagen.
+
+Folien gibt's z.B. bei [1]
+
+== Anleitung des Herstellers ==
+Der Hersteller stellt eine Anleitung als PDF zur Verfügung, die vor allem das Gerät beschreibt. Die Nutzung ist hier unten beschrieben. Klingenandruck und Geschwindigkeit stellst du direkt am Plotter ein, nicht über die Datei.
+
+== Achsen am Plotter ==
+Auf dem Aufkleber am Plotter steht:
+* '''x-Achse = Rollenrichtung''' (die Folie wird vor- und zurückgezogen)
+* '''y-Achse = Messer''' (das Messer fährt quer über die Folie)
+
+Beim Schneiden wird deine Zeichnung gedreht: Ihre '''Höhe''' läuft in Messerrichtung (y, höchstens 1200 mm), ihre '''Breite''' in Rollenrichtung (x, beliebig lang). Eine lange Beschriftung oder ein Banner ist also kein Problem: Die Datei darf beliebig breit sein, nur nicht höher als 1200 mm.
+
+== 1. Datei vorbereiten ==
+Der Plotter schneidet die '''Pfade''' deiner Zeichnung. Farbe und Linienstärke spielen keine Rolle. Damit die Datei angenommen wird:
+
+* Dateityp '''SVG'''. Andere Dateitypen werden abgelehnt.
+* '''Text in Pfade umwandeln.''' In Inkscape: Text markieren, ''Pfad → Objekt in Pfad umwandeln'' (Umschalt+Strg+C).
+* '''Keine Bilder''' (Pixelgrafiken) und '''keine Ausschneidepfade oder Masken.''' In Inkscape: ''Objekt → Ausschneidepfad → Entfernen'' bzw. ''Objekt → Maske → Entfernen''.
+* '''Grösse:''' Der Plotter schneidet in der Grösse, die in der SVG-Datei gespeichert ist. Stelle die Dokumenteinheit auf '''mm''' und prüfe die Grösse, bevor du speicherst. Enthält die Datei nur Pixelmasse, rechnet der Plotter mit 96 Pixel pro Zoll, das kann zum falschen Massstab führen.
+* '''Höhe:''' Die Zeichnung darf höchstens '''1200 mm hoch''' sein. Die Höhe läuft beim Schneiden quer zur Rolle, in Richtung des Messers. Zu hohe Dateien werden abgelehnt. Die '''Breite (Länge)''' läuft in Rollenrichtung und ist nicht begrenzt, so lange die Folie reicht.
+* Die Zeichnung beginnt am Startpunkt, den du am Plotter setzt, ohne leeren Rand. Der Rand um deine Zeichnung wird nicht mitgeschnitten.
+* Innen liegende Formen werden vor den äusseren geschnitten, geschlossene Formen werden leicht überlappend geschlossen.
+
+== 2. Datei in den Ordner kopieren ==
+Öffne auf einem Computer im Fablab diesen Netzwerkordner:
+
+<pre>\\fablabnas\scratch\0_Printserver-Plotter</pre>
+
+(Mac/Linux: <code>smb://fablabnas/scratch/0_Printserver-Plotter</code>. Benutzer und Passwort: ''guest'' / ''guest''.)
+
+Kopiere deine SVG-Datei in den Ordner '''Drop here'''. Du musst nichts installieren.
+
+Der Plotter prüft die Datei, sobald sie fertig kopiert ist (das dauert einige Sekunden). Mehrere Dateien werden in der Reihenfolge ihres Eintreffens abgearbeitet, aber '''jede Datei braucht ihre eigene Freigabe am Plotter'''.
+
+Dein Auftrag erscheint im Ordner '''Waiting''' mit einer Nummer vor dem Namen, z.B. <code>0007_logo.svg</code>.
+
+== 3. Folie einlegen und Startpunkt setzen ==
+=== Bedienfeld des Plotters ===
+Das kleine Display zeigt '''Geschwindigkeit''' und '''Andruck'''. Die Tasten von links nach rechts:
+
+{| class="wikitable"
+! Taste !! Funktion
+|-
+| '''Reset''' || Das Messer fährt zum aktuell gültigen Startpunkt (Ursprung). Damit prüfst du, wo der Schnitt beginnen wird.
+|-
+| '''Offline''' || Schaltet den Plotter offline bzw. wieder online. Nur im Offline-Modus lässt sich der Startpunkt setzen. Zum Schneiden muss der Plotter online sein.
+|-
+| '''Pause''' || Hält den Plotter an.
+|-
+| '''Koordinatensystem''' (kleines Symbol) || Übernimmt die aktuelle Position als neuen Startpunkt (Ursprung).
+|-
+| '''Test''' || <!-- Funktion der Test-Taste bitte ergänzen -->
+|-
+| '''4 Pfeiltasten''' (wie ein Joystick) || '''Oben/unten:''' Folie bewegen (Rollenrichtung, x-Achse). Die untere Taste ist X+, die obere X−. '''Links/rechts:''' Messer bewegen (y-Achse).
+|}
+
+=== Vorgehen ===
+# Zum Einlegen der Folie löst du den Hebel hinter dem Plotter. Die Folie wird gerade eingeschoben, die Position muss noch nicht endgültig sein. Dann den Hebel wieder schliessen.
+# '''Offline''' drücken, der Plotter ist jetzt offline.
+# Mit den vier Pfeiltasten Folie und Messer an die gewünschte Stelle fahren: oben/unten bewegt die Folie, links/rechts das Messer.
+# Die Taste mit dem '''kleinen Koordinatensystem''' drücken. Das ist dein neuer '''Startpunkt''': Hier beginnt deine Zeichnung.
+# Zur Kontrolle '''Reset''' drücken: Das Messer fährt zurück zum Startpunkt.
+# Den Plotter '''offline''' lassen, bis du den Auftrag freigegeben hast.
+
+Mache bei einer neuen Folie oder einer neuen Datei zuerst einen Test auf Papier.
+
+== 4. Auftrag freigeben ==
+Das Display am Plotter zeigt den nächsten wartenden Auftrag: Nummer, Dateiname, Grösse in mm und einen '''QR-Code'''.
+
+# Prüfe Nummer, Dateiname und Grösse auf dem Display.
+# Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Schneidauftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
+# Tippe auf '''Start'''. Mit ''Abbrechen'' verwirfst du den Auftrag.
+# Die Seite meldet ''Gestartet''. Stelle jetzt den Plotter auf '''ONLINE''' (Offline-Modus ausschalten). Der Schnitt beginnt.
+# Nach dem Schnitt meldet die Seite ''Fertig''.
+
+Wichtig:
+* Das Öffnen des Links startet das Messer '''nicht'''. Erst dein Tipp auf ''Start'' gibt den Auftrag frei.
+* Der QR-Code gilt '''nur 5 Minuten''' und nur einmal. Ein altes Foto des Codes schneidet nichts. Nach Ablauf erscheint auf dem Display automatisch ein neuer Code.
+* Wartet noch ein anderer Auftrag oder schneidet der Plotter gerade, erscheint dein QR-Code erst, wenn du an der Reihe bist.
+* Der Plotter ist noch nicht online? Das ist kein Problem: Der Auftrag wird festgehalten und beginnt, sobald du den Plotter auf ONLINE stellst. Das Display zeigt dann „Set plotter to online“.
+* Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
+
+== 5. Während des Schnitts ==
+Das Display zeigt den Dateinamen und den Fortschritt.
+
+'''Schnitt anhalten:''' Mit '''Pause''' hält der Plotter an, mit nochmaligem Drücken geht es weiter.
+
+'''Schnitt abbrechen:'''
+# Die Datei aus dem Ordner '''Cutting''' löschen. Der Pi sendet dann keine Daten mehr und hebt das Messer.
+# Am Plotter '''Pause''' drücken, damit er nicht weiterschneidet, was er schon empfangen hat.<!-- Bitte prüfen, welche Taste (Pause, Offline oder Reset) einen Schnitt sofort abbricht und den Datenspeicher leert. -->
+
+Etikettendruck am selben Gerät läuft während des Schnitts normal weiter.
+
+== Was am Display steht ==
+{| class="wikitable"
+! Anzeige !! Bedeutung
+|-
+| Ready / Etikettendrucker-Startseite || Es wartet kein Auftrag. Du kannst Dateien in den Ordner kopieren.
+|-
+| Auftragsnummer, Dateiname, Grösse, QR-Code || Dein Auftrag wartet auf die Freigabe.
+|-
+| Set plotter to ONLINE || Der Auftrag ist freigegeben. Stelle den Plotter auf ONLINE.
+|-
+| Cutting, Dateiname, Fortschritt || Der Plotter schneidet.
+|-
+| Not cut + Grund || Die Datei wurde nicht geschnitten. Der Grund steht auf dem Display, z.B. „Convert text to paths“ (Text in Pfade umwandeln).
+|-
+| No connection || Das Netzwerk oder der Server ist nicht erreichbar. Wartende Aufträge bleiben erhalten, ein laufender Schnitt wird fertig geschnitten.
+|}
+
+== Ordner im Überblick ==
+{| class="wikitable"
+! Ordner !! Inhalt
+|-
+| '''Drop here''' || Hier legst du deine Datei ab.
+|-
+| '''Waiting''' || Geprüfte Aufträge, die auf die Freigabe warten.
+|-
+| '''Cutting''' || Auftrag, der gerade geschnitten wird. Datei löschen = Schnitt stoppen.
+|-
+| '''Done''' || Fertig geschnittene Dateien.
+|-
+| '''Failed''' || Nicht geschnittene Dateien. Neben jeder Datei liegt eine Textdatei <code>….reason.txt</code> mit dem Grund.
+|}
+
+Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. Wer eine Datei später nochmals schneiden will, kopiert sie wieder nach ''Drop here''.
+
+== Probleme und Lösungen ==
+{| class="wikitable"
+! Problem !! Lösung
+|-
+| Datei landet in ''Failed'', Grund „Convert text to paths“ || Text in Pfade umwandeln (siehe oben) und die Datei neu kopieren.
+|-
+| Grund: Bilder, Ausschneidepfade oder Masken || Bilder entfernen bzw. nachzeichnen, Ausschneidepfade und Masken auflösen.
+|-
+| Grund: Zeichnung zu hoch || Zeichnung auf höchstens 1200 mm Höhe verkleinern oder in zwei Teilen schneiden.
+|-
+| Datei bleibt in ''Drop here'' || Warten (die Datei wird erst geprüft, wenn das Kopieren fertig ist). Bleibt sie liegen, ist die Datei evtl. noch geöffnet oder der Server nicht erreichbar.
+|-
+| Beim Scannen erscheint „QR-Code ungültig oder abgelaufen“ || Den '''aktuellen''' Code auf dem Display scannen. Der Code gilt 5 Minuten und nur einmal.
+|-
+| „Plotter schneidet gerade“ || Warten, bis der laufende Schnitt fertig ist, dann erneut auf ''Start'' tippen.
+|-
+| Keine Antwort nach ''Start'' || Internetverbindung des Handys prüfen und nochmals tippen. Das Display zeigt, ob der Plotter im Netzwerk ist („No connection“).
+|-
+| Plotter schneidet nicht, obwohl freigegeben || Den Plotter auf ONLINE stellen (Taste '''Offline''' drücken). Prüfe, dass Folie, Messer und Startpunkt stimmen. Mit '''Reset''' siehst du, wo der Startpunkt ist.
+|-
+| Nach einem Stromunterbruch || Ein laufender Auftrag wird nie fortgesetzt, sondern landet in ''Failed''. Folie und Startpunkt neu setzen und die Datei nochmals kopieren.
+|}
+
+== Hinweise für Betreuer ==
+* Der Plotter hängt an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus dem Ordner auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display.
+* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'' und ''Abbrechen'' hat.
+* Software, Einstellungen und Beschreibung: https://github.com/JonahPi/PrintserverPlotter
+* Einstellungen (Anschluss, Baudrate, Massstab, maximale Höhe) stehen in <code>pi/config.py</code>.
+* Der Schneidplotter ist über einen USB-Seriell-Wandler (9600 Baud, 8N1, XON/XOFF, HPGL) mit dem Pi verbunden.
+
+== Ersatzteile ==
+Ersatzhebel für Papier Klemmer
+
+onshape: https://cad.onshape.com/documents/73c307f5aad58072fa62d6af/w/6efceaa8d8ad5feb6a7856d8/e/95bf50a092652ad86ab4b495
+
+Thingiverse: https://www.thingiverse.com/thing:5427932
+
+DXF Version: Intern auf dem FabLabNAS/FabLab_zeugs/Ersatzteile/HeloCut Schneitplotter/PapierHalterHebel.dxf
+
+Im selben Ordner hat es auch ein LightBurn File.
