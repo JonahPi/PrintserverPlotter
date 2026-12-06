@@ -1,7 +1,7 @@
 # FSD: Plotter and Label Server
 
-**Date:** 2026-12-04
-**Status:** Planned. The plotter connection has not been tested yet.
+**Date:** 2026-12-06
+**Status:** Working end to end on the Pi with the plotter: file on the NAS, QR code on the display, release from a phone, cut. Still open: plotter calibration, blade offset, power supply, and the acceptance tests in section 8.
 
 [TOC]
 
@@ -17,7 +17,7 @@ The plotter becomes a second device in the existing EasyLabelPrinting system. Bo
 | --- | --- | --- |
 | Raspberry Pi | Label printer's Pi 2 B | It stands next to the plotter and has free USB ports |
 | Inkcut | Not used | It needs someone to operate it on screen |
-| Placing a job | Network folder | Fablab computers can reach the Pi, and users install nothing |
+| Placing a job | Folder on the fablab NAS | Fablab computers already reach the NAS, and users install nothing. The Pi mounts the same folder |
 | Releasing a job | QR code and phone | Proves that someone is standing at the plotter |
 | Phone connection | Public MQTT broker | The phone can be on any network, including mobile data |
 
@@ -25,7 +25,7 @@ The plotter becomes a second device in the existing EasyLabelPrinting system. Bo
 
 Nothing is cut until someone at the plotter scans the code on the display.
 
-1. Open `\\plotter\cut` on a fablab computer and copy the SVG into **Drop here**.
+1. Open `\\fablabnas\scratch\0_Printserver-Plotter` on a fablab computer and copy the SVG into **Drop here**.
 2. Load the vinyl and set the starting point on the plotter.
 3. Check the job on the display, scan the QR code with a phone and tap **Start**.
 4. Set the plotter to online if it isn't already. Cutting starts.
@@ -125,9 +125,7 @@ The plotter is a new module in the EasyLabelPrinting program, on the same Pi.
 | Part | Configuration |
 | --- | --- |
 | Operating system | Raspberry Pi OS Lite, as already installed |
-| Shared folder | Samba share `cut`, reachable only from the fablab network |
-| Folder access | One shared account, `fablab`, with a password. Windows 11 can block shares without one. |
-| Network name | `plotter`, with a fixed address reserved in the router |
+| Job folder | `\\fablabnas\scratch\0_Printserver-Plotter` on the NAS (10.0.0.10). The Pi mounts it with `cifs-utils` at `/mnt/plotter`, using a read/write account kept in `/etc/plotter-nas.cred` (mode 600). The subfolders **Drop here**, **Waiting**, **Cutting**, **Done** and **Failed** live inside it. |
 | SVG conversion | `python3-svgelements`, output as HPGL |
 | Plotter connection | `python3-serial`, on the USB converter |
 | Service | `easylabel`, the existing service, starts with the Pi and restarts after a crash |
@@ -143,6 +141,8 @@ The plotter is a new module in the EasyLabelPrinting program, on the same Pi.
 | `easylabel/status` | Pi to PWA | Label printer online or offline | Exists |
 | `easyplot/release` | PWA to Pi | Job number, key, and start or cancel | New |
 | `easyplot/status` | Pi to PWA | Job number and its state | New |
+
+Messages on `easyplot/release` are `{"job", "key", "action": "start"|"cancel", "req"}`. The Pi answers on `easyplot/status` with the same `job` and `req` and a state of `released`, `cancelled`, `rejected` or `busy`. Later it publishes `done`, `failed` or `cancelled` for the job, without `req`. The key belongs to the job at the head of the queue, and the Pi creates it only when it draws that job's QR code.
 
 ### Plotter settings (`pi/config.py`)
 
@@ -162,21 +162,21 @@ The plotter is a new module in the EasyLabelPrinting program, on the same Pi.
 Do this first, because everything else depends on it.
 
 - [ ] Note the baud rate, data bits, parity, handshake and command language (HPGL or DM/PL) from the plotter's menu.
-- [ ] Plug the converter into the Pi and check that Linux recognises it:
+- [x] Plug the converter into the Pi and check that Linux recognises it:
 
   ```bash
   lsusb
   ls /dev/ttyUSB*
   ```
 
-- [ ] Load scrap vinyl or a pen, set the starting point and keep hands clear. Send a 100 mm square, replacing `9600` with the plotter's baud rate:
+- [x] Load scrap vinyl or a pen, set the starting point and keep hands clear. Send a 100 mm square, replacing `9600` with the plotter's baud rate:
 
   ```bash
   stty -F /dev/ttyUSB0 9600 cs8 -parenb -cstopb raw ixon -crtscts
   echo -n "IN;SP1;PU0,0;PD4000,0,4000,4000,0,4000,0,0;PU0,0;" > /dev/ttyUSB0
   ```
 
-- [ ] Set the plotter to offline, send the square again, then go back online. The whole square should be cut.
+- [x] Set the plotter to offline, send the square again, then go back online. The whole square should be cut.
 - [ ] Repeat the offline test with a long drawing once the SVG conversion works. If data is lost, users must set the plotter to online before they tap **Start**.
 
 ### 7.2 Fablab: other questions
@@ -188,13 +188,17 @@ Do this first, because everything else depends on it.
 
 ### 7.3 Development
 
-- [ ] Clone the EasyLabelPrinting code from <https://github.com/JonahPi/EasyLabelPrinting>.
-- [ ] Back up the Pi's SD card.
-- [ ] Build the SVG conversion and check its output without cutting.
-- [ ] Add the shared folder and the job queue.
-- [ ] Add the plotter screens to the display.
-- [ ] Add the plotter page to the PWA and the `easyplot/` topics.
+- [x] Clone the EasyLabelPrinting code from <https://github.com/JonahPi/EasyLabelPrinting>.
+- [x] Back up the Pi's files (tar archive on `Y:\Fablab_LabelPrinter`). A full SD image has not been made.
+- [x] Build the SVG conversion and check its output without cutting.
+- [x] Mount the NAS folder on the Pi, create the subfolders and add the job queue. Handle a NAS that is unreachable (keep the display and label printer working, retry the mount).
+- [x] Add the plotter screens to the display.
+- [x] Add the plotter page to the PWA and the `easyplot/` topics.
 - [ ] Run the acceptance tests with a pen or scrap vinyl.
+- [ ] Calibrate the plotter's X axis (the knife carriage cuts about 2 to 2.5 % too long; the roller axis is exact). Then set `PLOTTER_X_SCALE` if the plotter itself can't be corrected.
+- [ ] Fix the Pi's power supply. `vcgencmd get_throttled` reported undervoltage, and the Pi dropped off the network once. Use a 5 V, 2.5 A supply or a powered USB hub.
+- [ ] Measure the maximum cutting width and set `PLOTTER_MAX_WIDTH_MM`.
+- [ ] Decide on blade offset compensation (the Pi doesn't do it yet).
 
 ## 8. Acceptance tests
 
