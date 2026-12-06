@@ -145,8 +145,9 @@ def main():
     if _plotter_available:
         try:
             settings = PlotSettings(
-                units_per_mm=config.PLOTTER_UNITS_PER_MM, x_scale=config.PLOTTER_X_SCALE,
-                y_scale=config.PLOTTER_Y_SCALE, max_width_mm=config.PLOTTER_MAX_WIDTH_MM,
+                units_per_mm=config.PLOTTER_UNITS_PER_MM, knife_scale=config.PLOTTER_KNIFE_SCALE,
+                roll_scale=config.PLOTTER_ROLL_SCALE, max_height_mm=config.PLOTTER_MAX_HEIGHT_MM,
+                flip_knife=config.PLOTTER_FLIP_KNIFE, flip_roll=config.PLOTTER_FLIP_ROLL,
                 overlap_mm=config.PLOTTER_OVERLAP_MM, blade_offset_mm=config.PLOTTER_BLADE_OFFSET_MM)
             port = PlotterPort(config.PLOTTER_PORT, config.PLOTTER_BAUD)
             jq = JobQueue(config.PLOTTER_JOB_ROOT, port, settings,

@@ -30,12 +30,29 @@ class T(unittest.TestCase):
         with self.assertRaisesRegex(ConversionError, 'Convert text to paths'):
             self.run_('<text>Hi</text>')
 
-    def test_too_wide(self):
-        with self.assertRaisesRegex(ConversionError, 'maximum'):
-            self.run_('<rect width="1500" height="10"/>', attrs='width="1500mm" height="10mm" viewBox="0 0 1500 10"')
+    def test_too_high_is_rejected(self):                 # height runs along the knife (1200 mm)
+        with self.assertRaisesRegex(ConversionError, 'high; maximum is 1200'):
+            self.run_('<rect width="10" height="1500"/>', attrs='width="10mm" height="1500mm" viewBox="0 0 10 1500"')
+
+    def test_long_banner_is_accepted(self):              # width runs along the roll: no limit
+        h, (w, hh) = self.run_('<rect width="3000" height="100"/>', attrs='width="3000mm" height="100mm" viewBox="0 0 3000 100"')
+        self.assertAlmostEqual(w, 3000, 1)
+
+    def test_axes_mapping(self):                         # SVG x -> roll (HPGL Y), SVG y -> knife (HPGL X)
+        h, _ = self.run_('<path d="M0 0 L100 0 L100 50" fill="none"/>')
+        self.assertEqual(pts(h), [(0, 0), (0, 4000), (2000, 4000), (0, 0)])
+
+    def test_flip_flags_mirror_directions(self):
+        import tempfile, os
+        p = svg('<path d="M0 0 L100 0 L100 50" fill="none"/>')
+        try:
+            h, _ = convert(p, Settings(flip_knife=True))
+            self.assertEqual(pts(h), [(2000, 0), (2000, 4000), (0, 4000), (0, 0)])
+        finally:
+            os.remove(p)
 
     def test_inner_first(self):
         h, _ = self.run_('<rect x="0" y="0" width="100" height="100"/><rect x="40" y="40" width="20" height="20"/>')
         pd = [c for c in h.split(';') if c.startswith('PU')]
         first = pts(pd[0])[0]
-        self.assertEqual(first, (1600, 2400))  # inner square start (40,40)mm, y flipped
+        self.assertEqual(first, (1600, 1600))  # inner square starts at (40,40) mm

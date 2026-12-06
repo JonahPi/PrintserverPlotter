@@ -1,7 +1,10 @@
 """SVG -> HPGL conversion for the Helocut HSP-1360 (FSD F2-F7).
 
-Axes: plotter X = knife carriage (cutting width), plotter Y = roller feed.
-SVG x -> plotter X, SVG y (down) -> plotter Y (up), so the drawing keeps its orientation.
+Axes (HPGL): X = knife carriage, at most 1200 mm; Y = roll movement, any length.
+The drawing is rotated 90 degrees onto the plotter: the SVG's height runs along the knife
+(limit 1200 mm), the SVG's width runs along the roll. On the plotter's sticker the roll
+movement is called the x-axis and the knife the y-axis; HPGL is the other way round.
+The direction signs (flip_knife / flip_roll) are set by a test cut with an asymmetric shape.
 """
 import math
 import xml.etree.ElementTree as ET
@@ -26,9 +29,11 @@ class ConversionError(Exception):
 @dataclass
 class Settings:
     units_per_mm: float = 40.0
-    x_scale: float = 1.0           # per-axis correction for the carriage (calibration pending)
-    y_scale: float = 1.0
-    max_width_mm: float = 1200.0   # TODO: measure on the plotter
+    knife_scale: float = 1.0       # correction along the knife (measured about +2 %, calibration pending)
+    roll_scale: float = 1.0        # correction along the roll (exact so far)
+    max_height_mm: float = 1200.0  # confirmed: the drawing height runs along the knife
+    flip_knife: bool = False       # mirror the direction along the knife
+    flip_roll: bool = False        # mirror the direction along the roll
     overlap_mm: float = 1.0
     blade_offset_mm: float = 0.0   # corner compensation not implemented yet (see FSD 7.2)
     flatten_tol_mm: float = 0.05
@@ -162,12 +167,14 @@ def convert(svg_path, s: Settings = Settings()):
     xs = [x for pts, _ in subs for x, _ in pts]
     ys = [y for pts, _ in subs for _, y in pts]
     minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
-    width, height = (maxx - minx) * s.x_scale, (maxy - miny) * s.y_scale
-    if width > s.max_width_mm:
-        raise ConversionError(f'Drawing is {width:.0f} mm wide; maximum is {s.max_width_mm:.0f} mm')
+    width, height = (maxx - minx) * s.roll_scale, (maxy - miny) * s.knife_scale
+    if height > s.max_height_mm:
+        raise ConversionError(f'Drawing is {height:.0f} mm high; maximum is {s.max_height_mm:.0f} mm')
 
-    def tf(p):  # F6: origin at lower-left of the drawing, y flipped
-        return ((p[0] - minx) * s.x_scale, (maxy - p[1]) * s.y_scale)
+    def tf(p):  # F6: drawing starts at the set start point, no margin. Returns HPGL (X knife, Y roll)
+        knife = (p[1] - miny) if not s.flip_knife else (maxy - p[1])
+        roll = (p[0] - minx) if not s.flip_roll else (maxx - p[0])
+        return (knife * s.knife_scale, roll * s.roll_scale)
 
     cmds = ['IN', 'SP1']
     u = s.units_per_mm
