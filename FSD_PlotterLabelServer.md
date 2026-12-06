@@ -29,7 +29,7 @@ Nothing is cut until someone at the plotter scans the code on the display.
 2. Load the vinyl and set the starting point on the plotter.
 3. Check the job on the display, scan the QR code with a phone and tap **Start**.
 4. Set the plotter to online if it isn't already. Cutting starts.
-5. To stop, press stop on the plotter and delete the file from **Cutting**.
+5. To stop, delete the file from **Cutting** and press **Pause** on the plotter. Which plotter button aborts a cut at once is still to be confirmed.
 
 Plotting a file workflow:
 
@@ -66,6 +66,10 @@ Anyone can read and send messages on a public broker, so each release is protect
 - Opening the link never starts the blade. The user has to tap **Start**.
 - File names and drawings never go through the broker. The app shows only the job number.
 - The app confirms the action only after the Pi has replied.
+
+### Axes
+
+The drawing is turned by 90 degrees onto the plotter. Its height runs along the knife, and its width runs along the roll. The plotter's sticker calls the roll movement the x-axis and the knife the y-axis. HPGL uses the opposite naming: its X is the knife and its Y is the roll movement. The code and `pi/config.py` use the names *knife* and *roll* to avoid the confusion.
 
 ## 4. Hardware
 
@@ -104,7 +108,7 @@ The first version cuts one file at a time, at its original size. Blade pressure 
 | F2 | Size | Cut at the real size stored in the SVG. If it has only pixel sizes, assume 96 pixels per inch. |
 | F3 | Content | Cut the path of every visible shape. Ignore colour and line thickness. |
 | F4 | Content | Reject files that contain text, images or clipping masks. The reason file tells the user to convert text to paths. |
-| F5 | Width | Reject drawings wider than the maximum cutting width. |
+| F5 | Height | Reject drawings higher than the maximum cutting height of 1200 mm. The height runs along the knife. The width runs along the roll and has no limit. |
 | F6 | Position | Start the drawing at the point set on the plotter, without empty margins. |
 | F7 | Quality | Cut inner shapes before outer ones. Correct for the blade offset and overlap the ends of closed shapes. |
 | F8 | Queue | Queue further files in order of arrival. Each one needs its own release. |
@@ -151,7 +155,9 @@ Messages on `easyplot/release` are `{"job", "key", "action": "start"|"cancel", "
 | Resolution | 40 plotter units per mm |
 | Blade offset | 0.25 mm |
 | Overlap on closed shapes | 1 mm |
-| Maximum cutting width | Measure on the plotter |
+| Maximum cutting height (along the knife) | 1200 mm |
+| Scale along the knife and along the roll | 1.0 each, to be calibrated |
+| Direction along the knife and along the roll | Not flipped, to be set by a test cut |
 | Port | `/dev/ttyUSB0`, to be confirmed |
 | Baud rate and handshake | Read from the plotter |
 
@@ -183,7 +189,7 @@ Do this first, because everything else depends on it.
 
 - [ ] Does the plotter correct for the blade offset itself? If so, the Pi must not do it too.
 - [ ] Can it report when a cut is finished? If not, the Pi estimates the time.
-- [ ] What is the maximum cutting width?
+- [x] What is the maximum cutting size? 1200 mm along the knife (the drawing height). The roll direction has no limit.
 - [ ] Which drawing programs do users have? Some save only pixel sizes, which can come out at the wrong scale.
 
 ### 7.3 Development
@@ -194,10 +200,10 @@ Do this first, because everything else depends on it.
 - [x] Mount the NAS folder on the Pi, create the subfolders and add the job queue. Handle a NAS that is unreachable (keep the display and label printer working, retry the mount).
 - [x] Add the plotter screens to the display.
 - [x] Add the plotter page to the PWA and the `easyplot/` topics.
+- [ ] Cut an asymmetric shape (such as an "R") on paper and check the direction. If it comes out mirrored or backwards, set `PLOTTER_FLIP_KNIFE` or `PLOTTER_FLIP_ROLL`.
 - [ ] Run the acceptance tests with a pen or scrap vinyl.
-- [ ] Calibrate the plotter's X axis (the knife carriage cuts about 2 to 2.5 % too long; the roller axis is exact). Then set `PLOTTER_X_SCALE` if the plotter itself can't be corrected.
+- [ ] Calibrate the plotter along the knife (it cuts about 2 to 2.5 % too long; the roll axis is exact). Then set `PLOTTER_KNIFE_SCALE` if the plotter itself can't be corrected.
 - [ ] Fix the Pi's power supply. `vcgencmd get_throttled` reported undervoltage, and the Pi dropped off the network once. Use a 5 V, 2.5 A supply or a powered USB hub.
-- [ ] Measure the maximum cutting width and set `PLOTTER_MAX_WIDTH_MM`.
 - [ ] Decide on blade offset compensation (the Pi doesn't do it yet).
 
 ## 8. Acceptance tests
@@ -207,7 +213,7 @@ Do this first, because everything else depends on it.
 | 100 mm square | Measures 100 mm ± 0.5 mm on both sides |
 | Letter "R" converted to a path | Correct way round, sharp corners, closed outline |
 | SVG containing text | Moves to **Failed** with a reason the user understands |
-| Drawing that is too wide | Moves to **Failed**, and the plotter doesn't move |
+| Drawing that is too high (over 1200 mm) | Moves to **Failed**, and the plotter doesn't move |
 | Second file during a cut | Waits for its own release, and the first cut continues |
 | File deleted from **Cutting** | Plotter stops after the data it already holds |
 | Job released with the plotter offline | Waits, then is cut completely once the plotter is online |
