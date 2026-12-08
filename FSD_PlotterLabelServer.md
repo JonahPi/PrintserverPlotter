@@ -3,6 +3,8 @@
 **Date:** 2026-12-08
 **Status:** Both plotters work end to end on the Pi: file on the NAS, QR code on the display, release from a phone, cut (Helocut) or plot (AxiDraw). Still open: the direction test cut and calibration of the Helocut, blade offset, the Pi's power supply, and the acceptance tests in section 8.
 
+**Work in progress: handwriting text plot** (an address or short text typed in the app, drawn on the AxiDraw; section 9). The renderer and the Pi side are built, tested and pushed. The app page (step 5), the deploy to the fablab Pi and the documentation (step 6) are not done. **Pick up at section 9.4.**
+
 [TOC]
 
 ## 1. Summary
@@ -23,6 +25,7 @@ The plotters are further devices in the existing EasyLabelPrinting system. The l
 | AxiDraw software | `pyaxidraw` in its own virtual environment, started as a separate process | Keeps its libraries out of the label printer's Python, and a plot can be stopped by ending the process |
 | Several plotters | One queue per device behind one release and one QR code | The display and the app stay as they are. The oldest waiting job over both devices is shown |
 | One job at a time | A second release while either plotter is busy is answered with `busy` | One display and one QR code. A long vinyl cut blocks the AxiDraw until it is done |
+| Text from the app | Rendered on the Pi in the AxiDraw environment, one job per copy | Hershey fonts are only in that environment, and every copy needs its own release so the user can change the paper (section 9) |
 | Folders | One drop folder per device, shared `Waiting`, `Cutting`, `Done` and `Failed` | Users choose the plotter by where they drop the file. Files carry the device name (`0007_Helocut_…`, `0008_Axidraw_…`) |
 
 ## 2. User workflow
@@ -137,6 +140,9 @@ The first version cuts one file at a time, at its original size. Blade pressure 
 | F18 | AxiDraw | Draw within an area of 300 mm × 200 mm (the drawing's width × height as on screen). Reject larger drawings. Start at the home corner without empty margin. |
 | F19 | AxiDraw | After every plot, also after an error or a stop, lift the pen and release the motors, so the plotter can be moved to a new starting position by hand. |
 | F20 | Devices | One drop folder and one queue per plotter, one release and one QR code for both. Job numbers are shared. Show the oldest waiting job. Run only one job at a time over both plotters: a release while one runs is answered with `busy`. Each queue handles only its own files, also after a restart. |
+| F21 | Text | The Pi accepts text typed in the app on `easyplot/text` and draws it in handwriting on the AxiDraw, in one of the formats of section 9.1. |
+| F22 | Text | The text always starts at the pen's position: the pen sits on the top-left corner of the field and the field's 5 mm margin is kept. Each copy is its own job with its own release, so the user changes the paper between copies. |
+| F23 | Text | Privacy as for labels: the text is never logged, never shown on the display, never in a file name, and its file is deleted when the copy ends, fails or is cancelled, after a restart, or after 6 hours of waiting. The display and the log show only "Text 2/5". |
 
 ## 6. Software configuration
 
@@ -162,6 +168,9 @@ The plotter is a new module in the EasyLabelPrinting program, on the same Pi.
 | `easylabel/status` | Pi to PWA | Label printer online or offline | Exists |
 | `easyplot/release` | PWA to Pi | Job number, key, and start or cancel | New |
 | `easyplot/status` | Pi to PWA | Job number and its state | New |
+| `easyplot/text` | PWA to Pi | Text, format and copies to draw | New, Pi side done |
+
+`easyplot/text` carries `{"text", "format": "postkarte"|"halbe"|"adress", "copies": 1..20, "req"}`. The Pi answers on `easyplot/status` with the same `req` and `{"state": "text_queued", "jobs": [21, 22, 23]}` or `{"state": "text_rejected", "reason": "..."}`. The reason is meant for the user, for example "These characters cannot be drawn: €", "Too much text ...", "Too many text jobs are waiting" or `busy` (another text is being rendered). Each job is then released with `easyplot/release` like any other.
 
 The topics serve both plotters, because job numbers are shared. Messages on `easyplot/release` are `{"job", "key", "action": "start"|"cancel", "req"}`. The Pi answers on `easyplot/status` with the same `job` and `req` and a state of `released`, `cancelled`, `rejected` or `busy`. Later it publishes `done`, `failed` or `cancelled` for the job, without `req`. The key belongs to the job at the head of the queue, and the Pi creates it only when it draws that job's QR code.
 
@@ -192,6 +201,8 @@ The topics serve both plotters, because job numbers are shared. Messages on `eas
 | Page margin | 5 mm around the drawing, because `pyaxidraw` drops edges that lie exactly on the page border |
 
 ## 7. Open actions
+
+The handwriting feature has its own list in section 9.4.
 
 ### 7.1 Fablab: test the plotter connection
 
@@ -234,6 +245,7 @@ Do this first, because everything else depends on it.
 - [x] Ignore invisible and empty text in the SVG check instead of rejecting the file.
 - [x] Add the AxiDraw: install `pyaxidraw` on the Pi, run a test plot, release the motors after a plot, add the queue, the shared QR release, the display screens and the web app wording.
 - [x] One drop folder per device, with shared `Waiting`, `Cutting`, `Done` and `Failed`.
+- [ ] Handwriting text plot: finish steps 5 and 6 (section 9.4).
 - [ ] Cut an asymmetric shape (such as an "R") on vinyl and check the direction with both flip options set. If it comes out mirrored or turned, change `PLOTTER_FLIP_KNIFE` or `PLOTTER_FLIP_ROLL`.
 - [ ] Test stopping an AxiDraw plot on the machine (delete the file from **Cutting**): the pen lifts and the motors are released.
 - [ ] Watch whether a long vinyl cut blocking the AxiDraw is a problem in practice (one job at a time over both plotters).
@@ -269,4 +281,73 @@ Do this first, because everything else depends on it.
 | Pi restarted during an AxiDraw plot | File moves to **Failed**, and plotting doesn't resume |
 | Helocut and AxiDraw job waiting at the same time | The oldest is shown with one QR code, the other follows |
 | Release while the other plotter is running | Answered with `busy`, the key stays valid |
+| Text: address with ä ö ü é, 4 lines, format Adressetikett | Drawn upright, starts 5 mm inside the field from the pen position, umlaut dots visible |
+| Text: 3 copies | Three jobs "Text 1/3" to "Text 3/3", each needs its own release, the paper can be changed in between |
+| Text: character that cannot be drawn (€) | Rejected with the character named, nothing is queued |
+| Text: after the last copy, a cancel, a failure or a restart | No file with the text is left in Waiting, Cutting, Done or Failed (only a reason file) |
+| Text: log and display | Show only "Text 2/5", never the text |
+| Text: copy not started within 6 hours | Dropped from the queue |
 | A file named `Axidraw_logo.svg` in `Drop here Helocut` | Stays in the Helocut queue and is not taken over by the AxiDraw |
+
+## 9. Handwriting text plot
+
+Idea: in the label printer app a user types an address or a few lines, picks a paper format and the number of copies, and the AxiDraw writes it in handwriting instead of a label being printed.
+
+### 9.1 Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Position | The text always starts at the pen's current position. For an address label the user puts the pen on the top-left corner of the address field. The field's top-left corner is the pen position, with a 5 mm margin inside it. |
+| Formats | Postkarte 148 × 105 mm, Halbe Postkarte 148 × 52 mm, Adressetikett 74 × 52 mm (a quarter post card, the most used one). The biggest is a post card. |
+| Copies | 1 to 20. Every copy is its own job with its own release (QR code and **Start**), so the user changes the paper and confirms by releasing the next one. |
+| Privacy | As for labels: no retention, no text in logs, on the display or in file names (F23). The text travels over the public MQTT broker like label content. |
+| Font | Hershey single-line script `cursive` (package `hershey-fonts`, MIT). Compared with `scripts` (hollow, doubled strokes) and `scriptc` (too wide). |
+| Characters | Latin letters, digits and punctuation. Hershey has no umlauts or accents, so ä ö ü Ä Ö Ü é è ê à â ç ë ï are composed from the letter plus dots or strokes. ß is written `ss`. The € sign and other missing characters are rejected by name. The hyphen is shortened to half (`HYPHEN_SCALE`), because the font's is a long dash. |
+| Size | The largest size that fits the field, between about 8 mm and 2.5 mm capital letters. Long lines wrap at spaces. At most 12 lines and 600 characters. |
+
+### 9.2 How it works
+
+1. The app sends `easyplot/text` (section 6). `pi/plotter/textjobs.py` checks it (limits, one render at a time).
+2. `HandwritingRenderer` (`pi/plotter/axidraw_out.py`) runs `axidraw/handwriting.py` in `~/axidraw-venv`. The text goes in on stdin, an SVG comes out, and exit code 2 means a rejection with a message for the user.
+3. The SVG has the size of the field and the root attribute `data-pen-frame="WxH"`. `axidraw/plot_svg.py` then treats the SVG's origin as the pen position and keeps the drawing's place inside the field (without the attribute it moves the drawing to the corner as before). A drawing that does not fit its frame is rejected.
+4. `JobQueue.submit_text` puts one waiting job per copy into the AxiDraw queue, named `NNNN_Axidraw_text~2of5.svg`. The display, the log and `waiting()` show "Text 2/5". The file is deleted when the copy ends (see F23).
+5. The user releases each copy with the QR code as for any other AxiDraw job.
+
+### 9.3 Settings (`pi/config.py`)
+
+| Setting | Value |
+| --- | --- |
+| `AXIDRAW_TEXT_ENABLED` | `True`. Turns off the `easyplot/text` handler |
+| `AXIDRAW_TEXT_FORMATS` | `("postkarte", "halbe", "adress")`. The sizes themselves are in `axidraw/handwriting.py` (`FORMATS`) |
+| `AXIDRAW_TEXT_MAX_CHARS`, `_MAX_COPIES`, `_MAX_WAITING` | 600, 20, 20 waiting text jobs in total |
+| `AXIDRAW_TEXT_KEEP_HOURS` | 6. A text nobody started is dropped after this long |
+
+### 9.4 Status and next steps (pick up here)
+
+| Step | What | Status |
+| --- | --- | --- |
+| 1 | Font test, umlauts and accents composed, font chosen | Done |
+| 2 | `axidraw/handwriting.py` with tests (`axidraw/test_handwriting.py`) | Done. A real plot of the sample address on the home AxiDraw came out right (position, size, umlauts); the hyphen was then halved |
+| 3 | Fixed frame `data-pen-frame` in `axidraw/plot_svg.py` (`axidraw/test_plot_svg.py`) | Done and plotted |
+| 4 | Pi side: `textjobs.py`, private text jobs in `jobqueue.py`, `HandwritingRenderer`, config, `main.py`, tests | Done, pushed (commits 5eac61e and e896cbb). Run end to end on the home Pi with a stand-in plotter. Not yet tried through MQTT |
+| 5 | PWA: a button, a page with text field, format and copies, the `easyplot/text` message, showing `text_queued` and `text_rejected`, then the QR flow per copy (`docs/app.js`, `docs/sw.js`, copy to the EasyLabelPrinting repo, raise the service worker cache version) | **Next** |
+| 6 | Deploy to the fablab Pi, update README, the wiki page and these acceptance tests, test through MQTT with a real phone | Open |
+
+**For step 5:**
+- The PWA's plotter page is `showPlotterPage(job, key, dev)` in `docs/app.js`. A job's QR URL is `?plotter=1&job=N&key=K[&dev=axidraw]`. After `text_queued` the app should tell the user that each copy is released by the QR code on the display and that the pen goes on the top-left corner of the field.
+- Offer the formats with their sizes, copies 1 to 20, and show the rejection reasons as received. Do not store the text in the app after sending.
+- The published app lives in the separate repo `JonahPi/EasyLabelPrinting` (local clone `C:\Users\bernd\Documents\0-Github\EasyLabelPrinting`). Copy `docs/` there and push; ask the user first.
+
+**For step 6 (deploy):**
+- The AxiDraw venv on the fablab Pi needs `hershey-fonts` (`~/axidraw-venv/bin/pip install hershey-fonts`). The permission classifier blocks installing downloaded packages, so the user runs it themselves.
+- Copy `axidraw/plot_svg.py` and `axidraw/handwriting.py` to `/home/pi/axidraw/`, deploy `pi/` and restart `easylabel` (as in the earlier deploys, with a backup).
+
+**Testing:**
+- PC, from the `pi` folder: `python -m unittest plotter.test_svg_to_hpgl plotter.test_jobqueue plotter.test_screens plotter.test_controller plotter.test_group plotter.test_axidraw_out plotter.test_textjobs` (68 tests).
+- Home test Pi `pi@192.168.11.200` (AxiDraw connected): `~/axidraw-venv` has `pyaxidraw`, `svgelements` and `hershey-fonts`; `~/handwriting-test/` holds copies of `handwriting.py` and its tests; `~/step4-test/` holds a copy of `pi/plotter` and `e2e_text.py`. In the `axidraw` folder: `~/axidraw-venv/bin/python -m unittest test_handwriting test_plot_svg`. The home Pi's system Python lacks `svgelements`, `qrcode` and `PIL`, so run the end-to-end script in the venv with stubs for the last two (`PYTHONPATH=stubs`).
+- A real plot: `~/axidraw-venv/bin/python -I ~/axidraw/plot_svg.py file.svg`, only with paper and pen loaded and the user's go-ahead. Never plot without it.
+
+**Open points for the feature:**
+- Try the `easyplot/text` message through the real broker from the app (step 5).
+- The PC repo and the home Pi both have the same code, but only the repo is the reference. The fablab Pi has none of the handwriting code yet.
+- Possible later: a choice of handwriting font, other formats, or text lines in a different size.
