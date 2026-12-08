@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Check, normalise and plot one SVG on an AxiDraw V3.
+
+Runs on the Pi inside the venv that has pyaxidraw and svgelements.
+
+    plot_svg.py FILE.svg [--preview] [--keep-normalised OUT.svg]
+
+Exit codes: 0 plotted, 2 rejected (reason on stdout), 3 plotter error.
+
+Why the SVG is rewritten first: pyaxidraw clips to the SVG page, and edges that
+lie exactly on the far page border (right, bottom) are silently dropped. We
+therefore flatten every shape to a path in millimetres, move the drawing's
+top-left corner to the page origin (= the home corner, so the drawing starts
+where the pen is parked) and make the page a few mm larger than the drawing.
+"""
+import argparse
+import sys
+
+from svgelements import SVG, Matrix, Shape, Path, Text, Image, Angle
+
+# Plotter area as measured on the fablab machine, in the drawing's own orientation
+# (as seen on screen, before ROTATE_CW_DEG): along the line of writing (drawing
+# width) 300 mm, across it (drawing height) 200 mm.
+MAX_WIDTH_MM = 300.0
+MAX_HEIGHT_MM = 200.0
+PAGE_MARGIN_MM = 5.0
+# The machine is set up so that a plot comes out turned 90 deg counter-clockwise on
+# the paper; pre-rotate every drawing clockwise by this angle to compensate.
+ROTATE_CW_DEG = 90
+PX_PER_MM = 96.0 / 25.4          # svgelements resolves everything to 96 px/inch
+
+
+class Rejected(Exception):
+    pass
+
+
+def invisible_text(el):
+    """True for text that can never show on paper: no characters, or a white / unfilled
+    original such as the one Inkscape's Hershey Text extension leaves next to its
+    stroke paths (the plotter only draws strokes)."""
+    if not (el.text or '').strip():
+        return True
+    fill, stroke = el.fill, el.stroke
+    stroked = stroke is not None and stroke.value is not None and (stroke.alpha or 0) > 0
+    if stroked:
+        return False
+    if fill is None or fill.value is None or not (fill.alpha or 0):
+        return True                       # fill:none
+    return (fill.red, fill.green, fill.blue) == (255, 255, 255)
+
+
+def normalise(svg_path, rotate_cw_deg=ROTATE_CW_DEG):
+    """Return (svg_text, width_mm, height_mm) ready for pyaxidraw."""
+    doc = SVG.parse(svg_path, reify=True)
+    shapes = []
+    for el in doc.elements():
+        if isinstance(el, Text) and invisible_text(el):
+            continue
+        if isinstance(el, (Text, Image)):
+            kind = 'text' if isinstance(el, Text) else 'an image'
+            raise Rejected(f'The file contains {kind}. Convert text to paths '
+                           '(Inkscape: Path > Object to Path) and remove images.')
+        if isinstance(el, Shape):
+            if getattr(el, 'values', {}).get('visibility') == 'hidden':
+                continue
+            if getattr(el, 'values', {}).get('display') == 'none':
+                continue
+            shapes.append(el)
+    rot = Matrix.rotate(Angle.degrees(rotate_cw_deg))   # clockwise on screen (y points down)
+    paths = [abs(Path(s) * rot) for s in shapes]
+    paths = [p for p in paths if len(p) > 0]
+    if not paths:
+        raise Rejected('The file contains nothing that can be drawn.')
+
+    boxes = [p.bbox() for p in paths]
+    boxes = [b for b in boxes if b is not None]
+    x0 = min(b[0] for b in boxes)
+    y0 = min(b[1] for b in boxes)
+    x1 = max(b[2] for b in boxes)
+    y1 = max(b[3] for b in boxes)
+    w_mm = (x1 - x0) / PX_PER_MM
+    h_mm = (y1 - y0) / PX_PER_MM
+    # Check in the drawing's own orientation: a 90/270 deg rotation swaps width and height.
+    turned = round(rotate_cw_deg / 90) % 2 == 1
+    dw, dh = (h_mm, w_mm) if turned else (w_mm, h_mm)
+    if dw > MAX_WIDTH_MM + 0.01 or dh > MAX_HEIGHT_MM + 0.01:
+        raise Rejected(f'The drawing is {dw:.0f} x {dh:.0f} mm; the plotter area is '
+                       f'{MAX_WIDTH_MM:.0f} mm wide x {MAX_HEIGHT_MM:.0f} mm high.')
+
+    # px -> mm and shift the top-left of the drawing to the page origin.
+    m = Matrix.translate(-x0, -y0) * Matrix.scale(1 / PX_PER_MM)
+    ds = []
+    for p in paths:
+        q = abs(Path(p) * m)
+        ds.append(q.d())
+    page_w = w_mm + PAGE_MARGIN_MM
+    page_h = h_mm + PAGE_MARGIN_MM
+    body = '\n'.join(
+        f'<path d="{d}" fill="none" stroke="black" stroke-width="0.2"/>' for d in ds)
+    text = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{page_w:.3f}mm" '
+            f'height="{page_h:.3f}mm" viewBox="0 0 {page_w:.3f} {page_h:.3f}">\n'
+            f'{body}\n</svg>\n')
+    return text, w_mm, h_mm
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('svg')
+    ap.add_argument('--preview', action='store_true', help='simulate only, do not move')
+    ap.add_argument('--keep-normalised', metavar='OUT')
+    ap.add_argument('--rotate', type=float, default=ROTATE_CW_DEG,
+                    help='clockwise rotation in degrees applied before plotting')
+    args = ap.parse_args()
+
+    try:
+        text, w_mm, h_mm = normalise(args.svg, args.rotate)
+    except Rejected as e:
+        print(f'REJECTED: {e}')
+        return 2
+    except Exception as e:                       # unparsable file
+        print(f'REJECTED: The file could not be read as SVG ({e}).')
+        return 2
+
+    out = args.keep_normalised or args.svg + '.normalised.svg'
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(text)
+    print(f'Drawing {w_mm:.1f} x {h_mm:.1f} mm')
+
+    from pyaxidraw import axidraw
+    ad = axidraw.AxiDraw()
+    ad.plot_setup(out)
+    ad.options.model = 1                          # AxiDraw V3
+    ad.options.report_time = True
+    ad.options.preview = args.preview
+    ad.plot_run()
+    code = ad.errors.code
+    print(f'Plotter error code: {code}')
+    return 0 if code == 0 else 3
+
+
+if __name__ == '__main__':
+    sys.exit(main())
