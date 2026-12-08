@@ -43,11 +43,31 @@ def _local(tag):
     return tag.rsplit('}', 1)[-1]
 
 
-def _check_content(root):
-    for el in root.iter():
+TEXT_TAGS = {'text', 'tspan', 'textPath'}
+
+
+def _is_hidden(el):
+    """True if the element itself is not rendered (display:none / visibility:hidden)."""
+    style = dict(
+        (k.strip().lower(), v.strip().lower())
+        for k, _, v in (d.partition(':') for d in (el.get('style') or '').split(';'))
+        if k.strip())
+    display = style.get('display', (el.get('display') or '').strip().lower())
+    visibility = style.get('visibility', (el.get('visibility') or '').strip().lower())
+    return display == 'none' or visibility in ('hidden', 'collapse')
+
+
+def _check_content(root, hidden=False):
+    """Reject unsupported content. Text that is invisible (itself or via an ancestor
+    with display:none / visibility:hidden) is ignored; other content is always rejected."""
+    for el in root:
         t = _local(el.tag)
-        if t in REJECT_TAGS:
+        el_hidden = hidden or _is_hidden(el)
+        # A text element with no characters (e.g. an empty Inkscape text box) draws nothing.
+        invisible_text = t in TEXT_TAGS and (el_hidden or not ''.join(el.itertext()).strip())
+        if t in REJECT_TAGS and not invisible_text:
             raise ConversionError(REJECT_MSG[t])
+        _check_content(el, el_hidden)
 
 
 def _length_to_mm(v):
@@ -188,5 +208,8 @@ def convert(svg_path, s: Settings = Settings()):
         first = pts[0]
         cmds.append(f'PU{round(first[0]*u)},{round(first[1]*u)}')
         cmds.append('PD' + ','.join(f'{round(x*u)},{round(y*u)}' for x, y in pts[1:]))
-    cmds += ['PU0,0', 'SP0']
+    # No trailing SP0: on the HSP-1360 it seems to leave the plotter ignoring axis moves for the
+    # next job (only the knife moves) until it is power-cycled. The manual test square, which
+    # ended with PU0,0 only, could be repeated without a restart.
+    cmds += ['PU0,0']
     return ';'.join(cmds) + ';', (width, height)

@@ -30,7 +30,31 @@ class T(unittest.TestCase):
         with self.assertRaisesRegex(ConversionError, 'Convert text to paths'):
             self.run_('<text>Hi</text>')
 
-    def test_too_high_is_rejected(self):                 # height runs along the knife (1200 mm)
+    def test_invisible_text_ignored(self):
+        rect = '<rect width="10" height="10"/>'
+        for hidden in ('<text style="display:none">Hi</text>',
+                       '<text display="none">Hi</text>',
+                       '<text style="fill:red; visibility:hidden">Hi</text>',
+                       '<g style="display:none"><text><tspan>Hi</tspan></text></g>'):
+            hpgl, _ = self.run_(rect + hidden)
+            self.assertTrue(hpgl.startswith('IN;'), hidden)
+
+    def test_empty_text_ignored(self):
+        rect = '<rect width="10" height="10"/>'
+        for empty in ('<text style="display:inline;fill:#ffffff"/>', '<text>  </text>',
+                      '<text><tspan> </tspan></text>'):
+            hpgl, _ = self.run_(rect + empty)
+            self.assertTrue(hpgl.startswith('IN;'), empty)
+
+    def test_visible_text_next_to_hidden_still_rejected(self):
+        with self.assertRaisesRegex(ConversionError, 'Convert text to paths'):
+            self.run_('<text style="display:none">a</text><text>b</text>')
+
+    def test_hidden_image_still_rejected(self):
+        with self.assertRaisesRegex(ConversionError, 'Images cannot be cut'):
+            self.run_('<image style="display:none"/>')
+
+    def test_too_high_is_rejected(self):                # height runs along the knife (1200 mm)
         with self.assertRaisesRegex(ConversionError, 'high; maximum is 1200'):
             self.run_('<rect width="10" height="1500"/>', attrs='width="10mm" height="1500mm" viewBox="0 0 10 1500"')
 
