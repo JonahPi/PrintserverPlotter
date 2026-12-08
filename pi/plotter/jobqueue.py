@@ -20,11 +20,33 @@ DROP, WAITING, CUTTING, DONE, FAILED = 'Drop here', 'Waiting', 'Cutting', 'Done'
 NAME_RE = re.compile(r'^(\d{4})_(.+)$')
 
 
+class JobNumbers:
+    """Job numbers shared by several queues, so a number identifies one job on the display,
+    in the QR code and in the app, whichever device it is for."""
+    def __init__(self):
+        self._next, self._lock = 1, threading.Lock()
+
+    def seed(self, highest):
+        with self._lock:
+            self._next = max(self._next, highest + 1)
+
+    def take(self):
+        with self._lock:
+            n, self._next = self._next, self._next + 1
+            return n
+
+
 class JobQueue:
+    """One device's queue. `convert(path) -> (payload, (w_mm, h_mm))` checks a file and prepares
+    what `port.send(payload, ...)` sends; the default is SVG to HPGL for the vinyl cutter."""
     def __init__(self, root, port, settings=None, stable_seconds=3, keep_days=7,
-                 on_change=lambda: None, on_result=lambda job, state: None):
+                 on_change=lambda: None, on_result=lambda job, state: None,
+                 convert=None, device='', kind='cutter', numbers=None):
         self.root, self.port = root, port
         self.settings = settings or conv.Settings()
+        self.convert = convert or (lambda path: conv.convert(path, self.settings))
+        self.device, self.kind = device, kind      # kind: 'cutter' (needs online) or 'drawer'
+        self.numbers = numbers or JobNumbers()
         self.stable_seconds, self.keep_days, self.on_change = stable_seconds, keep_days, on_change
         self.on_result = on_result          # (job_no, 'done' | 'failed' | 'cancelled')
         self.last_error = None              # (filename, reason, time) of the latest failure
@@ -34,8 +56,8 @@ class JobQueue:
         self._dims = {}          # job number -> (w_mm, h_mm)
         for d in (DROP, WAITING, CUTTING, DONE, FAILED):
             os.makedirs(self._p(d), exist_ok=True)
-        self._next = 1 + max([int(m.group(1)) for d in (WAITING, CUTTING, DONE, FAILED)
-                              for f in os.listdir(self._p(d)) if (m := NAME_RE.match(f))] or [0])
+        self.numbers.seed(max([int(m.group(1)) for d in (WAITING, CUTTING, DONE, FAILED)
+                               for f in os.listdir(self._p(d)) if (m := NAME_RE.match(f))] or [0]))
         self._recover()
 
     def _p(self, *a):
@@ -49,7 +71,7 @@ class JobQueue:
             m = NAME_RE.match(f)
             if m and f.lower().endswith('.svg'):
                 try:
-                    self._dims[int(m.group(1))] = conv.convert(self._p(WAITING, f), self.settings)[1]
+                    self._dims[int(m.group(1))] = self.convert(self._p(WAITING, f))[1]
                 except Exception as e:
                     self._fail(self._p(WAITING, f), str(e))
 
@@ -95,14 +117,13 @@ class JobQueue:
 
     def _accept(self, path):
         with self.lock:
-            n, name = self._next, os.path.basename(path)
-            self._next += 1
+            n, name = self.numbers.take(), os.path.basename(path)
             dst = f'{n:04d}_{name}'
             if not name.lower().endswith('.svg'):
                 shutil.move(path, self._p(FAILED, dst))
                 return self._fail(self._p(FAILED, dst), 'Only SVG files can be cut')
             try:
-                _, dims = conv.convert(path, self.settings)
+                _, dims = self.convert(path)
             except conv.ConversionError as e:
                 shutil.move(path, self._p(FAILED, dst))
                 return self._fail(self._p(FAILED, dst), str(e))
@@ -130,6 +151,23 @@ class JobQueue:
             if f.startswith(f'{job:04d}_'):
                 return f
 
+    @property
+    def cutting_kind(self):
+        return self.kind if self.cutting_job is not None else None
+
+    def has_waiting(self, job):
+        return self._file_for(job) is not None
+
+    def cutting_name(self):
+        """File name (without job number) of the file being cut, or ''."""
+        try:
+            for f in os.listdir(self._p(CUTTING)):
+                if NAME_RE.match(f):
+                    return f[5:]
+        except OSError:
+            pass
+        return ''
+
     def cancel(self, job):
         with self.lock:
             f = self._file_for(job)
@@ -152,8 +190,8 @@ class JobQueue:
     def _cut(self, f):
         path = self._p(CUTTING, f)
         try:
-            hpgl, _ = conv.convert(path, self.settings)
-            ok = self.port.send(hpgl,
+            payload, _ = self.convert(path)
+            ok = self.port.send(payload,
                                 should_stop=lambda: not os.path.exists(path),   # F12
                                 on_progress=self._progress)
             if ok:

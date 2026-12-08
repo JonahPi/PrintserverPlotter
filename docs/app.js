@@ -484,15 +484,17 @@ function plotCard(icon, title, sub, extra = '') {
     `);
 }
 
-function showPlotterPage(job, key) {
+function showPlotterPage(job, key, dev = '') {
     const n = String(job).padStart(4, '0');
-    setPageTitle('Plotter');
+    const pen = dev === 'axidraw';          // the AxiDraw draws with a pen; the vinyl plotter cuts
+    setPageTitle(pen ? 'Penplotter' : 'Plotter');
     showBack(false);
     setApp(`
         <div class="card release-card">
-            <div class="release-title">Schneidauftrag #${n}</div>
-            <div class="release-sub">Material eingelegt und Startpunkt gesetzt?<br>
-                Das Messer f&auml;hrt los, sobald der Plotter auf ONLINE steht.</div>
+            <div class="release-title">${pen ? 'Penplotter Auftrag' : 'Schneidauftrag'} #${n}</div>
+            <div class="release-sub">${pen
+                ? 'Papier und Stift eingelegt, Stift in der Ausgangsposition?<br>Der Plotter f&auml;hrt sofort los.'
+                : 'Material eingelegt und Startpunkt gesetzt?<br>Das Messer f&auml;hrt los, sobald der Plotter auf ONLINE steht.'}</div>
             <button type="button" class="btn-primary" id="plot-start" style="margin-top:24px">Start</button>
             <button type="button" class="btn-primary" id="plot-cancel"
                     style="margin-top:12px;background:#757575">Abbrechen</button>
@@ -505,18 +507,18 @@ function showPlotterPage(job, key) {
         try {
             const state = await plotAction(job, key, action);
             if (state === 'released') {
-                plotCard('&#10003;', 'Gestartet', 'Bitte den Plotter auf ONLINE stellen, falls noch nicht geschehen.');
+                plotCard('&#10003;', 'Gestartet', pen ? 'Der Plotter zeichnet jetzt.' : 'Bitte den Plotter auf ONLINE stellen, falls noch nicht geschehen.');
                 _plotJobWatch = { job, onResult: (s) => {
-                    if (s === 'done')        plotCard('&#10003;', 'Fertig', 'Der Schnitt wurde gesendet.');
-                    else if (s === 'failed') plotCard('&#10007;', 'Nicht geschnitten', 'Siehe Anzeige am Plotter.');
+                    if (s === 'done')        plotCard('&#10003;', 'Fertig', pen ? 'Die Zeichnung ist fertig.' : 'Der Schnitt wurde gesendet.');
+                    else if (s === 'failed') plotCard('&#10007;', pen ? 'Nicht gezeichnet' : 'Nicht geschnitten', 'Siehe Anzeige am Plotter.');
                 } };
             } else if (state === 'cancelled') {
                 plotCard('&#10003;', 'Abgebrochen', 'Der Auftrag wurde verworfen.');
             } else if (state === 'busy') {
-                plotCard('&#9203;', 'Plotter schneidet gerade',
-                    'Bitte warten, bis der Schnitt fertig ist, und dann erneut auf Start tippen.',
+                plotCard('&#9203;', 'Ein Plotter ist gerade in Betrieb',
+                    'Bitte warten, bis der laufende Auftrag fertig ist, und dann erneut auf Start tippen.',
                     '<button type="button" class="btn-primary" id="plot-retry" style="margin-top:24px">Zur&uuml;ck</button>');
-                document.getElementById('plot-retry').addEventListener('click', () => showPlotterPage(job, key));
+                document.getElementById('plot-retry').addEventListener('click', () => showPlotterPage(job, key, dev));
             } else {
                 plotCard('&#10007;', 'QR-Code ung&uuml;ltig oder abgelaufen',
                     'Bitte den aktuellen QR-Code auf dem Plotter-Display scannen.');
@@ -583,7 +585,7 @@ function showScannerPage() {
                     const sp  = new URL(code.data).searchParams;
                     const key = sp.get('key');
                     if (sp.get('plotter') === '1' && key && /^[0-9]+$/.test(sp.get('job') || '')) {
-                        stopScanner(); showPlotterPage(parseInt(sp.get('job'), 10), key);
+                        stopScanner(); showPlotterPage(parseInt(sp.get('job'), 10), key, sp.get('dev') || '');
                     } else if (key && sp.get('plotter') !== '1') { stopScanner(); showReleasePage(key); }
                 } catch (_) {}
             }, 150);
@@ -621,7 +623,7 @@ function route() {
     const key  = p.get('key');
 
     if (p.get('plotter') === '1' && key && /^[0-9]+$/.test(p.get('job') || ''))
-                                       showPlotterPage(parseInt(p.get('job'), 10), key);
+                                       showPlotterPage(parseInt(p.get('job'), 10), key, p.get('dev') || '');
     else if (key && p.get('plotter') !== '1') showReleasePage(key);
     else if (type && LABEL_TYPES[type]) showLabelPage(type);
     else                               showHome();

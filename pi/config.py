@@ -39,11 +39,17 @@ PLOTTER_UNITS_PER_MM   = 40
 PLOTTER_KNIFE_SCALE    = 1.0            # along the knife (HPGL X); calibrate (measured ~+2 %)
 PLOTTER_ROLL_SCALE     = 1.0            # along the roll movement (HPGL Y); exact so far
 PLOTTER_MAX_HEIGHT_MM  = 1200           # drawing height runs along the knife; confirmed limit
-PLOTTER_FLIP_KNIFE     = False          # set by a test cut with an asymmetric shape
-PLOTTER_FLIP_ROLL      = False
+PLOTTER_FLIP_KNIFE     = True           # set by a test cut with an asymmetric shape
+PLOTTER_FLIP_ROLL      = True 
 PLOTTER_OVERLAP_MM     = 1.0
 PLOTTER_BLADE_OFFSET_MM = 0.0           # corner compensation not implemented yet
 PLOTTER_SCAN_INTERVAL_SECONDS = 2
 PLOTTER_FILE_STABLE_SECONDS   = 3
 PLOTTER_KEEP_DAYS      = 7
 PLOTTER_KEY_TTL_SECONDS = 300
+
+# AxiDraw V3 pen plotter - a second queue behind the same QR release (one job at a time)
+AXIDRAW_ENABLED        = True
+AXIDRAW_JOB_ROOT       = "/mnt/plotter/AxiDraw"             # same NAS mount, own Drop here / Waiting / ... folders
+AXIDRAW_SCRIPT_DIR     = "/home/pi/axidraw"                 # holds plot_svg.py
+AXIDRAW_PYTHON         = "/home/pi/axidraw-venv/bin/python" # venv with pyaxidraw and svgelements

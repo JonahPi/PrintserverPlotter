@@ -1,0 +1,57 @@
+import os, sys, tempfile, time, unittest
+from plotter.axidraw_out import AxiDrawRunner
+
+FAKE = '''
+import sys, time
+path, flags = sys.argv[1], sys.argv[2:]
+if '--preview' in flags:
+    print('Estimated print time: 0.6 Seconds'); sys.exit(0)
+mode = open(path).read().strip()
+if mode == 'reject':
+    print('REJECTED: The file contains text. Convert text to paths.'); sys.exit(2)
+if mode == 'slow':
+    try:
+        time.sleep(30)
+    except KeyboardInterrupt:
+        print('stopped'); sys.exit(3)
+time.sleep(0.6); print('Plotter error code: 0')
+'''
+
+
+class T(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        with open(os.path.join(self.d, 'plot_svg.py'), 'w') as f:
+            f.write(FAKE)
+        self.r = AxiDrawRunner(self.d, sys.executable, poll=0.05, stop_grace=3)
+
+    def job(self, text):
+        p = os.path.join(self.d, 'job.svg')
+        with open(p, 'w') as f:
+            f.write(text)
+        return p
+
+    def test_plots_and_reports_progress(self):
+        seen = []
+        self.assertTrue(self.r.send(self.job('ok'), on_progress=seen.append))
+        self.assertGreater(seen[0], 0)                  # never 0, so no "offline" screen
+        self.assertEqual(seen[-1], 1.0)
+        self.assertTrue(all(0 < f <= 1 for f in seen))
+
+    def test_no_temp_file_next_to_the_job(self):
+        self.r.send(self.job('ok'))
+        self.assertEqual(sorted(os.listdir(self.d)), ['job.svg', 'plot_svg.py'])
+
+    def test_failure_raises_with_the_reason(self):
+        with self.assertRaisesRegex(RuntimeError, 'Convert text to paths'):
+            self.r.send(self.job('reject'))
+
+    def test_stop_ends_the_plot(self):
+        t0 = time.time()
+        stop = lambda: time.time() - t0 > 0.5
+        self.assertFalse(self.r.send(self.job('slow'), should_stop=stop))
+        self.assertLess(time.time() - t0, 10)
+
+
+if __name__ == '__main__':
+    unittest.main()

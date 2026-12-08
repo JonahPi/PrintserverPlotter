@@ -62,15 +62,17 @@ def _title(d, text):
     d.line([(10, 30), (W - 10, 30)], fill=0, width=2)
 
 
-def release_url(base_url, job, key):
-    """Link in the QR code. Opening it never starts the blade; the user taps Start."""
-    return f'{base_url}?plotter=1&job={job}&key={key}'
+def release_url(base_url, job, key, device=''):
+    """Link in the QR code. Opening it never starts the blade; the user taps Start.
+    `device` (e.g. 'AxiDraw') lets the app word its messages for that machine."""
+    dev = f'&dev={device.lower()}' if device else ''
+    return f'{base_url}?plotter=1&job={job}&key={key}{dev}'
 
 
 NAS_FOLDER = (chr(92) * 2 + 'fablabnas' + chr(92) + 'scratch', '0_Printserver-Plotter')
 
 
-def make_ready(folder=NAS_FOLDER):
+def make_ready(folder=NAS_FOLDER, drawer=False):
     img, d = _new()
     _title(d, 'Plotter')
     _center(d, 62, 'Ready', _font(30, True))
@@ -78,13 +80,16 @@ def make_ready(folder=NAS_FOLDER):
     _center(d, 112, 'Copy your SVG to:', f)
     for i, line in enumerate(folder):          # two explicit lines, never wrapped mid-name
         _center(d, 134 + i * 16, line + (chr(92) if i == 0 else ''), _font(12))
+    if drawer:                                  # a second device: say which folder is which
+        _center(d, 170, 'Pen plotter: AxiDraw' + chr(92), _font(11))
     return img
 
 
-def make_waiting(job, filename, size_mm, others, url):
+def make_waiting(job, filename, size_mm, others, url, device=''):
     img, d = _new()
     d.text((4, 1), f'#{job:04d}  {size_mm[0]:.0f} x {size_mm[1]:.0f} mm', font=_font(14, True), fill=0)
-    d.text((4, 18), _ellipsize(d, filename, _font(12), W - 8), font=_font(12), fill=0)
+    label = f'[{device}] {filename}' if device else filename
+    d.text((4, 18), _ellipsize(d, label, _font(12), W - 8), font=_font(12), fill=0)
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=1, border=1)
     qr.add_data(url); qr.make(fit=True)
     n = qr.modules_count + 2
@@ -108,9 +113,9 @@ def make_offline(job, filename):
     return img
 
 
-def make_cutting(job, filename, progress):
+def make_cutting(job, filename, progress, title='Cutting'):
     img, d = _new()
-    _title(d, 'Cutting')
+    _title(d, title)
     f = _font(13)
     _center(d, 44, f'Job #{job:04d}', _font(16, True))
     _center(d, 70, _ellipsize(d, filename, f, W - 12), f)

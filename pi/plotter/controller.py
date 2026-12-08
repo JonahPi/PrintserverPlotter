@@ -74,10 +74,11 @@ class PlotController:
             if self._cut_started is None:
                 self._cut_started = now
             name = self._cutting_name(job)
-            if q.progress == 0 and now - self._cut_started > OFFLINE_AFTER_S:
+            if q.cutting_kind == 'cutter' and q.progress == 0 and now - self._cut_started > OFFLINE_AFTER_S:
                 return ('offline', job), screens.make_offline(job, name)
             pct = int(q.progress * 10) * 10
-            return ('cut', job, pct), screens.make_cutting(job, name, pct / 100)
+            title = 'Cutting' if q.cutting_kind == 'cutter' else 'Drawing'
+            return ('cut', job, pct), screens.make_cutting(job, name, pct / 100, title)
         self._cut_started = None
         if not q.mounted or not self.connected:
             return ('noconn',), screens.make_no_connection()
@@ -89,18 +90,11 @@ class PlotController:
             job, name, size = waiting[0]
             if self._key_job != job or self.clock() - self._key_time > self.key_ttl:
                 self._new_key(job)
-            url = screens.release_url(self.base_url, job, self._key)
-            return ('wait', job, self._key), screens.make_waiting(job, name, size, len(waiting) - 1, url)
+            device = q.device_of(job) if hasattr(q, 'device_of') else ''
+            url = screens.release_url(self.base_url, job, self._key, device)
+            return ('wait', job, self._key), screens.make_waiting(job, name, size, len(waiting) - 1, url, device)
         self._burn_key()
-        return ('ready',), screens.make_ready()
+        return ('ready',), screens.make_ready(drawer=getattr(q, 'multi', False))
 
     def _cutting_name(self, job):
-        import os
-        from .jobqueue import CUTTING
-        try:
-            for f in os.listdir(self.q._p(CUTTING)):
-                if f.startswith(f'{job:04d}_'):
-                    return f[5:]
-        except OSError:
-            pass
-        return ''
+        return self.q.cutting_name()

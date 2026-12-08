@@ -12,7 +12,8 @@ from printer import print_label, is_printer_available
 from qr_generator import make_qr_image, make_home_image
 
 try:
-    from plotter.jobqueue import JobQueue
+    from plotter.jobqueue import JobQueue, JobNumbers
+    from plotter.group import QueueGroup
     from plotter.controller import PlotController, TOPIC_RELEASE as PLOT_TOPIC_RELEASE, TOPIC_STATUS as PLOT_TOPIC_STATUS
     from plotter.serial_out import PlotterPort
     from plotter.svg_to_hpgl import Settings as PlotSettings
@@ -149,17 +150,38 @@ def main():
                 roll_scale=config.PLOTTER_ROLL_SCALE, max_height_mm=config.PLOTTER_MAX_HEIGHT_MM,
                 flip_knife=config.PLOTTER_FLIP_KNIFE, flip_roll=config.PLOTTER_FLIP_ROLL,
                 overlap_mm=config.PLOTTER_OVERLAP_MM, blade_offset_mm=config.PLOTTER_BLADE_OFFSET_MM)
-            port = PlotterPort(config.PLOTTER_PORT, config.PLOTTER_BAUD)
-            jq = JobQueue(config.PLOTTER_JOB_ROOT, port, settings,
-                          stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
-                          keep_days=config.PLOTTER_KEEP_DAYS)
+            numbers = JobNumbers()                # one numbering for all devices
+            queues = []
+            try:
+                port = PlotterPort(config.PLOTTER_PORT, config.PLOTTER_BAUD)
+                queues.append(JobQueue(config.PLOTTER_JOB_ROOT, port, settings,
+                                       stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
+                                       keep_days=config.PLOTTER_KEEP_DAYS,
+                                       device='Vinyl', kind='cutter', numbers=numbers))
+                log.info('Vinyl cutter enabled on %s, jobs in %s', config.PLOTTER_PORT, config.PLOTTER_JOB_ROOT)
+            except Exception:
+                log.exception('Vinyl cutter could not start.')
+            if config.AXIDRAW_ENABLED:
+                try:
+                    from plotter.axidraw_out import AxiDrawRunner, load_checker
+                    queues.append(JobQueue(config.AXIDRAW_JOB_ROOT,
+                                           AxiDrawRunner(config.AXIDRAW_SCRIPT_DIR, config.AXIDRAW_PYTHON),
+                                           stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
+                                           keep_days=config.PLOTTER_KEEP_DAYS,
+                                           convert=load_checker(config.AXIDRAW_SCRIPT_DIR),
+                                           device='AxiDraw', kind='drawer', numbers=numbers))
+                    log.info('AxiDraw enabled, jobs in %s', config.AXIDRAW_JOB_ROOT)
+                except Exception:
+                    log.exception('AxiDraw could not start.')
+            if not queues:
+                raise RuntimeError('no plotter device could start')
+            jq = QueueGroup(queues) if len(queues) > 1 else queues[0]
             ctl = PlotController(jq, lambda t, p: mqtt.publish(t, p), config.PWA_BASE_URL,
                                  key_ttl=config.PLOTTER_KEY_TTL_SECONDS)
             jq.on_result = ctl.on_result
             jq.on_change = lambda: None
             plot['ctl'], plot['queue'] = ctl, jq
             extra[PLOT_TOPIC_RELEASE] = ctl.on_release
-            log.info('Plotter enabled on %s, jobs in %s', config.PLOTTER_PORT, config.PLOTTER_JOB_ROOT)
         except Exception:
             log.exception('Plotter could not start — continuing with label printing only.')
 

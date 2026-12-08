@@ -103,6 +103,18 @@ def normalise(svg_path, rotate_cw_deg=ROTATE_CW_DEG):
     return text, w_mm, h_mm
 
 
+def check(svg_path):
+    """Validate a file without touching the plotter. Returns the drawing size (width, height)
+    in mm as seen on screen; raises Rejected with a message meant for the user."""
+    try:
+        _, w_mm, h_mm = normalise(svg_path)
+    except Rejected:
+        raise
+    except Exception as e:                       # unparsable file
+        raise Rejected(f'The file could not be read as SVG ({e}).')
+    return (h_mm, w_mm) if round(ROTATE_CW_DEG / 90) % 2 == 1 else (w_mm, h_mm)
+
+
 def release_motors():
     """Pen up and motors off, so the plotter can be moved to a new starting position.
     Runs even after an error or a stop. A failure here must not hide the plot result."""
