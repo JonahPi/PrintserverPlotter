@@ -1,52 +1,43 @@
 __TOC__
 
+
 == Kurz erklärt ==
-Im Fablab gibt es zwei Plotter, die gleich bedient werden:
-* der '''Schneideplotter Helo HSP-1360''' (Helocut) schneidet Folie nach einer SVG-Datei,
-* der '''Penplotter AxiDraw''' zeichnet eine SVG-Datei mit einem Stift auf Papier.
+Mit dem Schneideplotter Helo HSP-1360 (Helocut) schneidest du Folie nach einer SVG-Datei. Die Benutzung ist '''kostenlos'''. Du brauchst dafür '''keine Software''' auf dem Plotter-PC: Du legst die Datei in einen Netzwerkordner, scannst am Plotter einen QR-Code mit dem Handy und tippst auf ''Start''. Geschnitten wird erst, wenn jemand am Plotter steht und das bestätigt.
 
-Du brauchst dafür '''keine Software''' auf dem Plotter-PC: Du legst die Datei in den Netzwerkordner deines Plotters, scannst am Plotter einen QR-Code mit dem Handy und tippst auf ''Start''. Geschnitten bzw. gezeichnet wird erst, wenn jemand am Plotter steht und das bestätigt. Beide Plotter teilen sich ein Display und einen QR-Code: Es läuft immer nur ein Auftrag.
-
-Die Beschreibung gilt für beide Plotter. Was nur für einen gilt, steht in den Abschnitten ''Schneideplotter Helocut'' und ''Penplotter AxiDraw''.
+Am selben Raspberry Pi hängt auch der Penplotter, siehe [[Pen plotter]]. Beide Plotter benutzen dasselbe Display und denselben QR-Code. Es läuft immer nur ein Auftrag auf einem der beiden Plotter, der älteste zuerst.
 
 {| class="wikitable"
 ! Schritt !! Was du tust
 |-
 | 1 || SVG-Datei vorbereiten (Text in Pfade umwandeln)
 |-
-| 2 || Datei in den Ordner '''Drop here Helocut''' (Schneideplotter) oder '''Drop here Axidraw''' (Penplotter) kopieren
+| 2 || Datei in den Ordner '''Drop here Helocut''' kopieren
 |-
-| 3 || Helocut: Folie einlegen und Startpunkt setzen. AxiDraw: Papier und Stift einlegen, Stift in die Ausgangsposition (Ecke oben links) bringen
+| 3 || Folie einlegen und Startpunkt am Plotter setzen
 |-
 | 4 || QR-Code am Display scannen und auf ''Start'' tippen
 |-
-| 5 || Helocut: Plotter auf ONLINE stellen, der Schnitt beginnt. AxiDraw: Der Plotter zeichnet sofort
+| 5 || Plotter auf ONLINE stellen – der Schnitt beginnt
 |}
 
 == Kosten ==
-Die Benutzung des Schneideplotter Helo HSP-1360 kostet
-
-2.50.- je angebrochene 1/2 Stunde (ohne Material)
+Die Benutzung des Schneideplotters Helo HSP-1360 ist '''kostenlos''' (ohne Material).
 
 Preise für Folien sind am Folien-Cutter angeschlagen.
 
 Folien gibt's z.B. bei [1]
 
-Die Benutzung des '''Penplotters AxiDraw''' ist '''kostenlos'''.
-
 == Anleitung des Herstellers ==
 Der Hersteller stellt eine Anleitung als PDF zur Verfügung, die vor allem das Gerät beschreibt. Die Nutzung ist hier unten beschrieben. Klingenandruck und Geschwindigkeit stellst du direkt am Plotter ein, nicht über die Datei.
 
-== Schneideplotter Helocut: Achsen ==
+== Achsen am Plotter ==
 Auf dem Aufkleber am Plotter steht:
 * '''x-Achse = Rollenrichtung''' (die Folie wird vor- und zurückgezogen)
 * '''y-Achse = Messer''' (das Messer fährt quer über die Folie)
 
 Beim Schneiden wird deine Zeichnung gedreht: Ihre '''Höhe''' läuft in Messerrichtung (y, höchstens 1200 mm), ihre '''Breite''' in Rollenrichtung (x, beliebig lang). Eine lange Beschriftung oder ein Banner ist also kein Problem: Die Datei darf beliebig breit sein, nur nicht höher als 1200 mm.
 
-== 1. Datei vorbereiten (Schneideplotter Helocut) ==
-Die Regeln für den Penplotter stehen weiter unten im Abschnitt ''Penplotter AxiDraw''.
-
+== 1. Datei vorbereiten ==
 Der Plotter schneidet die '''Pfade''' deiner Zeichnung. Farbe und Linienstärke spielen keine Rolle. Damit die Datei angenommen wird:
 
 * Dateityp '''SVG'''. Andere Dateitypen werden abgelehnt.
@@ -64,15 +55,13 @@ Der Plotter schneidet die '''Pfade''' deiner Zeichnung. Farbe und Linienstärke 
 
 (Mac/Linux: <code>smb://fablabnas/scratch/0_Printserver-Plotter</code>. Benutzer und Passwort: ''guest'' / ''guest''.)
 
-Kopiere deine SVG-Datei in den Ordner deines Plotters. Du musst nichts installieren:
-* Schneideplotter Helocut: '''Drop here Helocut'''
-* Penplotter AxiDraw: '''Drop here Axidraw'''
+Kopiere deine SVG-Datei in den Ordner '''Drop here Helocut'''. Du musst nichts installieren.
 
 Der Plotter prüft die Datei, sobald sie fertig kopiert ist (das dauert einige Sekunden). Mehrere Dateien werden in der Reihenfolge ihres Eintreffens abgearbeitet, aber '''jede Datei braucht ihre eigene Freigabe am Plotter'''.
 
-Dein Auftrag erscheint im Ordner '''Waiting''' mit einer Nummer und dem Namen des Plotters vor dem Dateinamen, z.B. <code>0007_Helocut_logo.svg</code> oder <code>0008_Axidraw_logo.svg</code>. Die Ordner ''Waiting'', ''Cutting'', ''Done'' und ''Failed'' gelten für beide Plotter.
+Dein Auftrag erscheint im Ordner '''Waiting''' mit einer Nummer und dem Namen des Plotters vor dem Dateinamen, z.B. <code>0007_Helocut_logo.svg</code>. Die Ordner ''Waiting'', ''Cutting'', ''Done'' und ''Failed'' teilt sich der Schneideplotter mit dem Penplotter. Dessen Dateien beginnen mit <code>…_Axidraw_…</code>.
 
-== 3. Helocut: Folie einlegen und Startpunkt setzen ==
+== 3. Folie einlegen und Startpunkt setzen ==
 === Bedienfeld des Plotters ===
 Das kleine Display zeigt '''Geschwindigkeit''' und '''Andruck'''. Die Tasten von links nach rechts:
 
@@ -106,20 +95,20 @@ Mache bei einer neuen Folie oder einer neuen Datei zuerst einen Test auf Papier.
 Das Display am Plotter zeigt den nächsten wartenden Auftrag: Nummer, Dateiname, Grösse in mm und einen '''QR-Code'''.
 
 # Prüfe Nummer, Dateiname und Grösse auf dem Display.
-# Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Schneidauftrag #…'' (Helocut) bzw. ''Penplotter Auftrag #…'' (AxiDraw) öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
+# Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Schneidauftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
 # Tippe auf '''Start'''. Mit ''Abbrechen'' verwirfst du den Auftrag.
-# Die Seite meldet ''Gestartet''. '''Helocut:''' Stelle jetzt den Plotter auf '''ONLINE''' (Offline-Modus ausschalten), der Schnitt beginnt. '''AxiDraw:''' Der Plotter zeichnet sofort.
+# Die Seite meldet ''Gestartet''. Stelle jetzt den Plotter auf '''ONLINE''' (Offline-Modus ausschalten). Der Schnitt beginnt.
 # Nach dem Schnitt meldet die Seite ''Fertig''.
 
 Wichtig:
 * Das Öffnen des Links startet das Messer '''nicht'''. Erst dein Tipp auf ''Start'' gibt den Auftrag frei.
 * Der QR-Code gilt '''nur 5 Minuten''' und nur einmal. Ein altes Foto des Codes schneidet nichts. Nach Ablauf erscheint auf dem Display automatisch ein neuer Code.
-* Wartet noch ein anderer Auftrag oder ist ein Plotter gerade in Betrieb, erscheint dein QR-Code erst, wenn du an der Reihe bist. Das gilt über beide Plotter: Es läuft immer nur ein Auftrag, der älteste zuerst.
-* Das Display zeigt in eckigen Klammern, für welchen Plotter der Auftrag ist: ''[Helocut]'' oder ''[Axidraw]''.
-* Helocut: Der Plotter ist noch nicht online? Das ist kein Problem: Der Auftrag wird festgehalten und beginnt, sobald du den Plotter auf ONLINE stellst. Das Display zeigt dann „Set plotter to online“.
+* Wartet noch ein anderer Auftrag oder ist einer der beiden Plotter (Schneideplotter oder Penplotter) gerade in Betrieb, erscheint dein QR-Code erst, wenn du an der Reihe bist.
+* Das Display zeigt in eckigen Klammern, für welchen Plotter der Auftrag ist: ''[Helocut]''.
+* Der Plotter ist noch nicht online? Das ist kein Problem: Der Auftrag wird festgehalten und beginnt, sobald du den Plotter auf ONLINE stellst. Das Display zeigt dann „Set plotter to online“.
 * Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
 
-== 5. Während des Schnitts (Helocut) ==
+== 5. Während des Schnitts ==
 Das Display zeigt den Dateinamen und den Fortschritt.
 
 '''Schnitt anhalten:''' Mit '''Pause''' hält der Plotter an, mit nochmaligem Drücken geht es weiter.
@@ -130,40 +119,17 @@ Das Display zeigt den Dateinamen und den Fortschritt.
 
 Etikettendruck am selben Gerät läuft während des Schnitts normal weiter.
 
-== Penplotter AxiDraw ==
-Der AxiDraw zeichnet die '''Linien''' deiner SVG-Datei mit einem Stift. Farbe und Linienstärke spielen keine Rolle, Flächen werden nicht gefüllt.
-
-=== Datei vorbereiten ===
-* Dateityp '''SVG'''. Andere Dateitypen werden abgelehnt.
-* '''Text in Pfade umwandeln''' (Inkscape: ''Pfad → Objekt in Pfad umwandeln''). Mit der Inkscape-Erweiterung ''Hershey Text'' entsteht Schreibschrift aus einfachen Linien, die sich besonders gut zeichnen lässt. Das weisse oder leere Original-Textobjekt, das dabei zurückbleibt, stört nicht und wird ignoriert.
-* '''Keine Bilder''' (Pixelgrafiken).
-* '''Zeichenfläche:''' höchstens '''300 mm breit und 200 mm hoch''' (so, wie die Zeichnung am Bildschirm aussieht). Grössere Dateien werden abgelehnt.
-* Die Zeichnung wird in der Grösse gezeichnet, die in der Datei gespeichert ist (Dokumenteinheit '''mm''' einstellen). Sie beginnt in der Ausgangsposition des Stifts, ohne leeren Rand.
-* Der AxiDraw dreht die Zeichnung beim Zeichnen automatisch, damit sie auf dem Papier so erscheint wie am Bildschirm.
-
-=== Papier einlegen und starten ===
-# Papier auf dem AxiDraw festkleben und einen Stift einspannen.
-# Den Stift von Hand in die '''Ausgangsposition''' (Ecke oben links) schieben. Der Plotter ist stromlos und lässt sich von Hand bewegen. Hier beginnt die Zeichnung.
-# Datei in den Ordner '''Drop here Axidraw''' kopieren.
-# QR-Code am Display scannen, Seite ''Penplotter Auftrag #…'' öffnen und auf '''Start''' tippen. Der Plotter zeichnet sofort, er muss nicht online gestellt werden.
-# Nach dem Zeichnen hebt der Plotter den Stift und schaltet die Motoren aus. Du kannst ihn für das nächste Blatt von Hand an eine neue Startposition schieben.
-
-=== Zeichnung abbrechen ===
-Die Datei aus dem Ordner '''Cutting''' löschen. Der Plotter hebt den Stift an und schaltet die Motoren aus.
-
 == Was am Display steht ==
 {| class="wikitable"
 ! Anzeige !! Bedeutung
 |-
 | Ready / Etikettendrucker-Startseite || Es wartet kein Auftrag. Du kannst Dateien in den Ordner kopieren.
 |-
-| Auftragsnummer, [Plotter] Dateiname, Grösse, QR-Code || Dein Auftrag wartet auf die Freigabe. In eckigen Klammern steht der Plotter (Helocut oder Axidraw).
+| Auftragsnummer, [Helocut] Dateiname, Grösse, QR-Code || Dein Auftrag wartet auf die Freigabe.
 |-
-| Set plotter to ONLINE || Der Auftrag für den Helocut ist freigegeben. Stelle den Plotter auf ONLINE.
+| Set plotter to ONLINE || Der Auftrag ist freigegeben. Stelle den Plotter auf ONLINE.
 |-
-| Cutting, Dateiname, Fortschritt || Der Helocut schneidet.
-|-
-| Drawing, Dateiname, Fortschritt || Der AxiDraw zeichnet.
+| Cutting, Dateiname, Fortschritt || Der Plotter schneidet.
 |-
 | Not cut + Grund || Die Datei wurde nicht geschnitten. Der Grund steht auf dem Display, z.B. „Convert text to paths“ (Text in Pfade umwandeln).
 |-
@@ -174,20 +140,18 @@ Die Datei aus dem Ordner '''Cutting''' löschen. Der Plotter hebt den Stift an u
 {| class="wikitable"
 ! Ordner !! Inhalt
 |-
-| '''Drop here Helocut''' || Hier legst du deine Datei für den Schneideplotter ab.
+| '''Drop here Helocut''' || Hier legst du deine Datei ab.
 |-
-| '''Drop here Axidraw''' || Hier legst du deine Datei für den Penplotter ab.
+| '''Waiting''' || Geprüfte Aufträge, die auf die Freigabe warten.
 |-
-| '''Waiting''' || Geprüfte Aufträge beider Plotter, die auf die Freigabe warten.
+| '''Cutting''' || Auftrag, der gerade geschnitten wird. Datei löschen = Schnitt stoppen.
 |-
-| '''Cutting''' || Auftrag, der gerade geschnitten oder gezeichnet wird. Datei löschen = Auftrag stoppen.
+| '''Done''' || Fertig geschnittene Dateien.
 |-
-| '''Done''' || Fertig geschnittene bzw. gezeichnete Dateien.
-|-
-| '''Failed''' || Nicht geschnittene bzw. gezeichnete Dateien. Neben jeder Datei liegt eine Textdatei <code>….reason.txt</code> mit dem Grund.
+| '''Failed''' || Nicht geschnittene Dateien. Neben jeder Datei liegt eine Textdatei <code>….reason.txt</code> mit dem Grund.
 |}
 
-Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. Wer eine Datei später nochmals schneiden will, kopiert sie wieder in den ''Drop here''-Ordner ihres Plotters. Der Dateiname beginnt in ''Waiting'', ''Cutting'', ''Done'' und ''Failed'' mit der Auftragsnummer und dem Namen des Plotters (z.B. <code>0008_Axidraw_logo.svg</code>).
+Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. Wer eine Datei später nochmals schneiden will, kopiert sie wieder nach ''Drop here Helocut''. Die Ordner ''Waiting'', ''Cutting'', ''Done'' und ''Failed'' teilt sich der Schneideplotter mit dem Penplotter, die Dateien beider Plotter sind am Namen erkennbar (<code>0007_Helocut_…</code> bzw. <code>0008_Axidraw_…</code>).
 
 == Probleme und Lösungen ==
 {| class="wikitable"
@@ -197,19 +161,13 @@ Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. We
 |-
 | Grund: Bilder, Ausschneidepfade oder Masken || Bilder entfernen bzw. nachzeichnen, Ausschneidepfade und Masken auflösen.
 |-
-| Grund: Zeichnung zu hoch (Helocut) || Zeichnung auf höchstens 1200 mm Höhe verkleinern oder in zwei Teilen schneiden.
+| Grund: Zeichnung zu hoch || Zeichnung auf höchstens 1200 mm Höhe verkleinern oder in zwei Teilen schneiden.
 |-
-| Grund: Zeichnung grösser als die Zeichenfläche (AxiDraw) || Zeichnung auf höchstens 300 mm × 200 mm verkleinern.
-|-
-| Der AxiDraw zeichnet nichts oder nur einen Teil || Prüfen, dass der Stift in der Ausgangsposition (Ecke oben links) stand und das Papier gross genug ist. Mit Papier und einem Stift, der nicht auf das Blatt fährt, lässt sich die Position testen.
-|-
-| Der AxiDraw lässt sich nicht von Hand bewegen || Nach einem Auftrag sind die Motoren ausgeschaltet. Geht es trotzdem nicht, läuft noch ein Auftrag (Ordner ''Cutting'') oder der Plotter ist ohne Strom.
-|-
-| Datei bleibt im ''Drop here''-Ordner liegen || Warten (die Datei wird erst geprüft, wenn das Kopieren fertig ist). Bleibt sie liegen, ist die Datei evtl. noch geöffnet oder der Server nicht erreichbar.
+| Datei bleibt in ''Drop here Helocut'' || Warten (die Datei wird erst geprüft, wenn das Kopieren fertig ist). Bleibt sie liegen, ist die Datei evtl. noch geöffnet oder der Server nicht erreichbar.
 |-
 | Beim Scannen erscheint „QR-Code ungültig oder abgelaufen“ || Den '''aktuellen''' Code auf dem Display scannen. Der Code gilt 5 Minuten und nur einmal.
 |-
-| „Ein Plotter ist gerade in Betrieb“ || Warten, bis der laufende Auftrag (Helocut oder AxiDraw) fertig ist, dann erneut auf ''Start'' tippen.
+| „Ein Plotter ist gerade in Betrieb“ || Warten, bis der laufende Auftrag (Schneideplotter oder Penplotter) fertig ist, dann erneut auf ''Start'' tippen.
 |-
 | Keine Antwort nach ''Start'' || Internetverbindung des Handys prüfen und nochmals tippen. Das Display zeigt, ob der Plotter im Netzwerk ist („No connection“).
 |-
@@ -219,13 +177,12 @@ Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. We
 |}
 
 == Hinweise für Betreuer ==
-* Beide Plotter hängen an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus den Ordnern auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display. Es läuft immer nur ein Auftrag, der älteste zuerst.
+* Der Schneideplotter und der Penplotter ([[Pen plotter]]) hängen an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus den Ordnern auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display. Es läuft immer nur ein Auftrag, der älteste zuerst.
 * Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'' und ''Abbrechen'' hat.
 * Software, Einstellungen und Beschreibung: https://github.com/JonahPi/PrintserverPlotter
 * Einstellungen (Anschluss, Baudrate, Massstab, maximale Höhe) stehen in <code>pi/config.py</code>.
 * Der Schneidplotter ist über einen USB-Seriell-Wandler (9600 Baud, 8N1, XON/XOFF, HPGL) mit dem Pi verbunden (<code>/dev/ttyUSB0</code>).
-* Der AxiDraw (V3, EiBotBoard) ist direkt per USB am Pi (<code>/dev/ttyACM0</code>). Die Python-Bibliothek <code>pyaxidraw</code> läuft in einer eigenen virtuellen Umgebung (<code>~/axidraw-venv</code>), das Skript <code>~/axidraw/plot_svg.py</code> prüft und zeichnet die Datei. Einstellungen stehen im Abschnitt ''AXIDRAW'' in <code>pi/config.py</code>.
-* Läuft ein Plotter nicht an, zuerst Stromversorgung des Pi prüfen: Bei Unterspannung trennt der USB-Seriell-Wandler die Verbindung. Abhilfe: Netzteil mit 5 V / mindestens 2.5 A oder ein aktiver USB-Hub. Danach den Dienst neu starten (<code>sudo systemctl restart easylabel</code>).
+* Läuft der Plotter nicht an, zuerst die Stromversorgung des Pi prüfen: Bei Unterspannung trennt der USB-Seriell-Wandler die Verbindung. Abhilfe: Netzteil mit 5 V / mindestens 2.5 A oder ein aktiver USB-Hub. Danach den Dienst neu starten (<code>sudo systemctl restart easylabel</code>).
 
 == Ersatzteile ==
 Ersatzhebel für Papier Klemmer

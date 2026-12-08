@@ -1,0 +1,155 @@
+__TOC__
+
+Der Penplotter ist eine Schreib- und Zeichenmaschine nach dem Vorbild des [https://www.axidraw.com AxiDraw]. Er zeichnet die Linien einer SVG-Datei mit einem Stift auf Papier. Die Benutzung ist '''kostenlos'''.
+
+[[File:PenPlotter0.jpg]]
+
+== Kurz erklärt ==
+Du brauchst für den Penplotter '''keine Software''' auf dem Plotter-PC: Du legst die Datei in einen Netzwerkordner, scannst am Plotter einen QR-Code mit dem Handy und tippst auf ''Start''. Gezeichnet wird erst, wenn jemand am Plotter steht und das bestätigt.
+
+{| class="wikitable"
+! Schritt !! Was du tust
+|-
+| 1 || SVG-Datei vorbereiten (Text in Pfade umwandeln, höchstens 300 × 200 mm)
+|-
+| 2 || Datei in den Ordner '''Drop here Axidraw''' kopieren
+|-
+| 3 || Papier einlegen, Stift einspannen und den Stift in die Ausgangsposition (Ecke oben links) schieben
+|-
+| 4 || QR-Code am Display scannen und auf ''Start'' tippen
+|-
+| 5 || Der Plotter zeichnet sofort. Er muss nicht online gestellt werden
+|}
+
+Der Schneideplotter [[Schneideplotter Helo HSP-1360|Helo HSP-1360]] (Helocut) hängt am selben Raspberry Pi und benutzt dasselbe Display und denselben QR-Code. Es läuft immer nur ein Auftrag auf einem der beiden Plotter, der älteste zuerst.
+
+== 1. Datei vorbereiten ==
+Der Penplotter zeichnet die '''Linien''' (Pfade) deiner Zeichnung. Farbe und Linienstärke spielen keine Rolle, Flächen werden nicht gefüllt. Damit die Datei angenommen wird:
+
+* Dateityp '''SVG'''. Andere Dateitypen werden abgelehnt.
+* '''Text in Pfade umwandeln.''' In Inkscape: Text markieren, ''Pfad → Objekt in Pfad umwandeln'' (Umschalt+Strg+C). Mit der Inkscape-Erweiterung ''Hershey Text'' entsteht Schreibschrift aus einfachen Linien, die sich besonders gut zeichnen lässt. Das weisse oder leere Original-Textobjekt, das dabei zurückbleibt, stört nicht und wird ignoriert.
+* '''Keine Bilder''' (Pixelgrafiken).
+* '''Zeichenfläche:''' höchstens '''300 mm breit und 200 mm hoch''', so wie die Zeichnung am Bildschirm aussieht. Grössere Dateien werden abgelehnt.
+* '''Grösse:''' Der Plotter zeichnet in der Grösse, die in der SVG-Datei gespeichert ist. Stelle die Dokumenteinheit auf '''mm''' und prüfe die Grösse, bevor du speicherst. Enthält die Datei nur Pixelmasse, rechnet der Plotter mit 96 Pixel pro Zoll, das kann zum falschen Massstab führen.
+* Die Zeichnung beginnt in der Ausgangsposition des Stifts, ohne leeren Rand. Der Rand um deine Zeichnung wird nicht mitgezeichnet.
+* Der AxiDraw dreht die Zeichnung beim Zeichnen automatisch, damit sie auf dem Papier so erscheint wie am Bildschirm.
+
+== 2. Datei in den Ordner kopieren ==
+Öffne auf einem Computer im Fablab diesen Netzwerkordner:
+
+<pre>\\fablabnas\scratch\0_Printserver-Plotter</pre>
+
+(Mac/Linux: <code>smb://fablabnas/scratch/0_Printserver-Plotter</code>. Benutzer und Passwort: ''guest'' / ''guest''.)
+
+Kopiere deine SVG-Datei in den Ordner '''Drop here Axidraw'''. Du musst nichts installieren.
+
+Der Plotter prüft die Datei, sobald sie fertig kopiert ist (das dauert einige Sekunden). Mehrere Dateien werden in der Reihenfolge ihres Eintreffens abgearbeitet, aber '''jede Datei braucht ihre eigene Freigabe am Plotter'''.
+
+Dein Auftrag erscheint im Ordner '''Waiting''' mit einer Nummer und dem Namen des Plotters vor dem Dateinamen, z.B. <code>0008_Axidraw_logo.svg</code>.
+
+== 3. Papier einlegen und Startposition setzen ==
+# Papier auf dem AxiDraw festkleben.
+# Einen Stift einspannen.
+# Den Stift von Hand in die '''Ausgangsposition''' schieben (Ecke oben links). Der Plotter ist stromlos und lässt sich von Hand bewegen. Hier beginnt die Zeichnung.
+
+Achte darauf, dass das Papier gross genug für die Zeichnung ist.
+
+Mache bei einer neuen Datei zuerst einen Test auf einem Probeblatt.
+
+== 4. Auftrag freigeben ==
+Das Display am Plotter zeigt den nächsten wartenden Auftrag: Nummer, den Plotter in eckigen Klammern (''[Axidraw]''), Dateiname, Grösse in mm und einen '''QR-Code'''.
+
+# Prüfe Nummer, Dateiname und Grösse auf dem Display.
+# Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Penplotter Auftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
+# Tippe auf '''Start'''. Mit ''Abbrechen'' verwirfst du den Auftrag.
+# Die Seite meldet ''Gestartet''. Der Plotter zeichnet sofort.
+# Nach dem Zeichnen meldet die Seite ''Fertig''.
+
+Wichtig:
+* Das Öffnen des Links startet den Plotter '''nicht'''. Erst dein Tipp auf ''Start'' gibt den Auftrag frei.
+* Der QR-Code gilt '''nur 5 Minuten''' und nur einmal. Ein altes Foto des Codes zeichnet nichts. Nach Ablauf erscheint auf dem Display automatisch ein neuer Code.
+* Wartet noch ein anderer Auftrag oder ist einer der beiden Plotter gerade in Betrieb, erscheint dein QR-Code erst, wenn du an der Reihe bist.
+* Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
+
+== 5. Während des Zeichnens ==
+Das Display zeigt ''Drawing'', den Dateinamen und den Fortschritt. Der Fortschritt ist eine Schätzung anhand der erwarteten Zeichenzeit.
+
+'''Zeichnung abbrechen:''' Die Datei aus dem Ordner '''Cutting''' löschen. Der Plotter hebt den Stift an und schaltet die Motoren aus.
+
+Etikettendruck am selben Gerät läuft während des Zeichnens normal weiter.
+
+Nach dem Zeichnen hebt der Plotter den Stift und schaltet die Motoren aus. Du kannst ihn dann von Hand an eine neue Startposition schieben, z.B. für das nächste Blatt.
+
+== Was am Display steht ==
+{| class="wikitable"
+! Anzeige !! Bedeutung
+|-
+| Ready / Etikettendrucker-Startseite || Es wartet kein Auftrag. Du kannst Dateien in den Ordner kopieren.
+|-
+| Auftragsnummer, [Axidraw] Dateiname, Grösse, QR-Code || Dein Auftrag wartet auf die Freigabe.
+|-
+| Drawing, Dateiname, Fortschritt || Der Plotter zeichnet.
+|-
+| Not cut + Grund || Die Datei wurde nicht gezeichnet. Der Grund steht auf dem Display, z.B. „Convert text to paths“ (Text in Pfade umwandeln).
+|-
+| No connection || Das Netzwerk oder der Server ist nicht erreichbar. Wartende Aufträge bleiben erhalten, eine laufende Zeichnung wird fertig gezeichnet.
+|}
+
+== Ordner im Überblick ==
+{| class="wikitable"
+! Ordner !! Inhalt
+|-
+| '''Drop here Axidraw''' || Hier legst du deine Datei für den Penplotter ab.
+|-
+| '''Waiting''' || Geprüfte Aufträge, die auf die Freigabe warten.
+|-
+| '''Cutting''' || Auftrag, der gerade gezeichnet wird. Datei löschen = Zeichnung stoppen.
+|-
+| '''Done''' || Fertig gezeichnete Dateien.
+|-
+| '''Failed''' || Nicht gezeichnete Dateien. Neben jeder Datei liegt eine Textdatei <code>….reason.txt</code> mit dem Grund.
+|}
+
+Die Ordner ''Waiting'', ''Cutting'', ''Done'' und ''Failed'' teilt sich der Penplotter mit dem Schneideplotter. Die Dateien beider Plotter sind am Namen erkennbar: <code>0008_Axidraw_logo.svg</code> gehört zum Penplotter, <code>0007_Helocut_logo.svg</code> zum Schneideplotter. Für den Schneideplotter gibt es den eigenen Ordner ''Drop here Helocut''.
+
+Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. Wer eine Datei später nochmals zeichnen will, kopiert sie wieder nach ''Drop here Axidraw''.
+
+== Probleme und Lösungen ==
+{| class="wikitable"
+! Problem !! Lösung
+|-
+| Datei landet in ''Failed'', Grund „Convert text to paths“ || Text in Pfade umwandeln (siehe oben) und die Datei neu kopieren.
+|-
+| Grund: Bilder || Bilder entfernen bzw. nachzeichnen.
+|-
+| Grund: Zeichnung grösser als die Zeichenfläche || Zeichnung auf höchstens 300 mm × 200 mm verkleinern.
+|-
+| Datei bleibt in ''Drop here Axidraw'' liegen || Warten (die Datei wird erst geprüft, wenn das Kopieren fertig ist). Bleibt sie liegen, ist die Datei evtl. noch geöffnet oder der Server nicht erreichbar.
+|-
+| Beim Scannen erscheint „QR-Code ungültig oder abgelaufen“ || Den '''aktuellen''' Code auf dem Display scannen. Der Code gilt 5 Minuten und nur einmal.
+|-
+| „Ein Plotter ist gerade in Betrieb“ || Warten, bis der laufende Auftrag (Penplotter oder Schneideplotter) fertig ist, dann erneut auf ''Start'' tippen.
+|-
+| Keine Antwort nach ''Start'' || Internetverbindung des Handys prüfen und nochmals tippen. Das Display zeigt, ob der Plotter im Netzwerk ist („No connection“).
+|-
+| Der Plotter zeichnet nichts oder nur einen Teil || Prüfen, dass der Stift in der Ausgangsposition (Ecke oben links) stand und das Papier gross genug ist. Mit einem Probeblatt lässt sich die Position testen.
+|-
+| Der Plotter lässt sich nicht von Hand bewegen || Nach einem Auftrag sind die Motoren ausgeschaltet. Geht es trotzdem nicht, läuft noch ein Auftrag (Ordner ''Cutting'') oder der Plotter ist ohne Strom.
+|-
+| Nach einem Stromunterbruch || Ein laufender Auftrag wird nie fortgesetzt, sondern landet in ''Failed''. Papier und Startposition neu setzen und die Datei nochmals kopieren.
+|}
+
+== Hinweise für Betreuer ==
+* Beide Plotter hängen an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus den Ordnern auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display. Es läuft immer nur ein Auftrag, der älteste zuerst.
+* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'' und ''Abbrechen'' hat.
+* Software, Einstellungen und Beschreibung: https://github.com/JonahPi/PrintserverPlotter
+* Der AxiDraw (V3, EiBotBoard) ist direkt per USB am Pi (<code>/dev/ttyACM0</code>). Die Python-Bibliothek <code>pyaxidraw</code> läuft in einer eigenen virtuellen Umgebung (<code>~/axidraw-venv</code>), das Skript <code>~/axidraw/plot_svg.py</code> prüft und zeichnet die Datei. Einstellungen stehen im Abschnitt ''AXIDRAW'' in <code>pi/config.py</code>.
+* Läuft der Plotter nicht an, zuerst die Stromversorgung des Pi prüfen: Bei Unterspannung können USB-Geräte die Verbindung verlieren. Abhilfe: Netzteil mit 5 V / mindestens 2.5 A oder ein aktiver USB-Hub. Danach den Dienst neu starten (<code>sudo systemctl restart easylabel</code>).
+
+== Links ==
+Hilfsmittel und Dokumentation zum originalen AxiDraw:
+* [http://wiki.evilmadscientist.com/AxiDraw_User_Guide AxiDraw User Guide PDF]
+* [http://wiki.evilmadscientist.com/AxiDraw evil mad scientist Wiki]
+* [https://shop.evilmadscientist.com/productsmenu/846 evil mad scientist Shop und Beschreibung]
+* [http://wiki.evilmadscientist.com/Axidraw_Software_Installation Axidraw_Software_Installation]
+* [https://github.com/sjvasquez/handwriting-synthesis Github repository zur Generierung natürlicher Schreibschrift]
