@@ -15,8 +15,9 @@ where the pen is parked) and make the page a few mm larger than the drawing.
 """
 import argparse
 import sys
+import xml.etree.ElementTree as ET
 
-from svgelements import SVG, Matrix, Shape, Path, Text, Image, Angle
+from svgelements import SVG, Matrix, Shape, Path, Text, Image, Angle, Point
 
 # Plotter area as measured on the fablab machine, in the drawing's own orientation
 # (as seen on screen, before ROTATE_CW_DEG): along the line of writing (drawing
@@ -49,6 +50,27 @@ def invisible_text(el):
     return (fill.red, fill.green, fill.blue) == (255, 255, 255)
 
 
+def pen_frame_mm(svg_path):
+    """(width, height) in mm of the frame whose top-left corner is the pen position, or None.
+
+    Normally the drawing's own top-left corner goes to the pen. A file can instead fix the frame
+    with the root attribute data-pen-frame="148x105": the SVG's origin (0,0) is then the pen
+    position, and the drawing keeps its place inside the frame (used for text fields)."""
+    try:
+        value = ET.parse(svg_path).getroot().get('data-pen-frame')
+    except ET.ParseError:
+        return None
+    if not value:
+        return None
+    try:
+        w, h = (float(v) for v in value.lower().split('x'))
+    except ValueError:
+        raise Rejected('The file has an invalid data-pen-frame attribute (use e.g. "148x105").')
+    if w <= 0 or h <= 0:
+        raise Rejected('The file has an invalid data-pen-frame attribute (use e.g. "148x105").')
+    return w, h
+
+
 def normalise(svg_path, rotate_cw_deg=ROTATE_CW_DEG):
     """Return (svg_text, width_mm, height_mm) ready for pyaxidraw."""
     doc = SVG.parse(svg_path, reify=True)
@@ -74,10 +96,22 @@ def normalise(svg_path, rotate_cw_deg=ROTATE_CW_DEG):
 
     boxes = [p.bbox() for p in paths]
     boxes = [b for b in boxes if b is not None]
-    x0 = min(b[0] for b in boxes)
-    y0 = min(b[1] for b in boxes)
-    x1 = max(b[2] for b in boxes)
-    y1 = max(b[3] for b in boxes)
+    frame = pen_frame_mm(svg_path)
+    if frame:
+        # fixed frame: its top-left corner is the pen position, the drawing keeps its place in it
+        fw, fh = frame[0] * PX_PER_MM, frame[1] * PX_PER_MM
+        corners = [Point(cx, cy) * rot for cx, cy in ((0, 0), (fw, 0), (0, fh), (fw, fh))]
+        x0, y0 = min(c.x for c in corners), min(c.y for c in corners)
+        x1, y1 = max(c.x for c in corners), max(c.y for c in corners)
+        tol = 0.5 * PX_PER_MM
+        if (min(b[0] for b in boxes) < x0 - tol or min(b[1] for b in boxes) < y0 - tol
+                or max(b[2] for b in boxes) > x1 + tol or max(b[3] for b in boxes) > y1 + tol):
+            raise Rejected(f'The drawing does not fit into its {frame[0]:.0f} x {frame[1]:.0f} mm field.')
+    else:
+        x0 = min(b[0] for b in boxes)
+        y0 = min(b[1] for b in boxes)
+        x1 = max(b[2] for b in boxes)
+        y1 = max(b[3] for b in boxes)
     w_mm = (x1 - x0) / PX_PER_MM
     h_mm = (y1 - y0) / PX_PER_MM
     # Check in the drawing's own orientation: a 90/270 deg rotation swaps width and height.
