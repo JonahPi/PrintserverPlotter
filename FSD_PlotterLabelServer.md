@@ -1,15 +1,15 @@
-# FSD: Plotter and Label Server
+# FSD: Plotter and Label Server (Helocut and AxiDraw)
 
-**Date:** 2026-12-06
-**Status:** Working end to end on the Pi with the plotter: file on the NAS, QR code on the display, release from a phone, cut. Still open: plotter calibration, blade offset, power supply, and the acceptance tests in section 8.
+**Date:** 2026-12-08
+**Status:** Both plotters work end to end on the Pi: file on the NAS, QR code on the display, release from a phone, cut (Helocut) or plot (AxiDraw). Still open: the direction test cut and calibration of the Helocut, blade offset, the Pi's power supply, and the acceptance tests in section 8.
 
 [TOC]
 
 ## 1. Summary
 
-Fablab users cut vinyl by copying an SVG file into a network folder from a fablab computer or laptop. A Raspberry Pi checks the file and shows a QR code on its e-paper display. Scanning the code with a phone and tapping **Start** releases the cut to the Helocut HSP-1360.
+Fablab users cut vinyl or draw with a pen by copying an SVG file into the network folder of the plotter from a fablab computer or laptop. A Raspberry Pi checks the file and shows a QR code on its e-paper display. Scanning the code with a phone and tapping **Start** releases the job to the Helocut HSP-1360 (vinyl cutter) or the AxiDraw V3 (pen plotter). Both machines are free to use.
 
-The plotter becomes a second device in the existing EasyLabelPrinting system. Both devices share one Raspberry Pi 2 B, the display, the web app (PWA) and the MQTT broker.
+The plotters are further devices in the existing EasyLabelPrinting system. The label printer and both plotters share one Raspberry Pi 2 B, the display, the web app (PWA) and the MQTT broker.
 
 ### Decisions
 
@@ -20,25 +20,29 @@ The plotter becomes a second device in the existing EasyLabelPrinting system. Bo
 | Placing a job | Folder on the fablab NAS | Fablab computers already reach the NAS, and users install nothing. The Pi mounts the same folder |
 | Releasing a job | QR code and phone | Proves that someone is standing at the plotter |
 | Phone connection | Public MQTT broker | The phone can be on any network, including mobile data |
+| AxiDraw software | `pyaxidraw` in its own virtual environment, started as a separate process | Keeps its libraries out of the label printer's Python, and a plot can be stopped by ending the process |
+| Several plotters | One queue per device behind one release and one QR code | The display and the app stay as they are. The oldest waiting job over both devices is shown |
+| One job at a time | A second release while either plotter is busy is answered with `busy` | One display and one QR code. A long vinyl cut blocks the AxiDraw until it is done |
+| Folders | One drop folder per device, shared `Waiting`, `Cutting`, `Done` and `Failed` | Users choose the plotter by where they drop the file. Files carry the device name (`0007_Helocut_…`, `0008_Axidraw_…`) |
 
 ## 2. User workflow
 
-Nothing is cut until someone at the plotter scans the code on the display.
+Nothing is cut or drawn until someone at the plotter scans the code on the display.
 
-1. Open `\\fablabnas\scratch\0_Printserver-Plotter` on a fablab computer and copy the SVG into **Drop here**.
-2. Load the vinyl and set the starting point on the plotter.
+1. Open `\\fablabnas\scratch\0_Printserver-Plotter` on a fablab computer and copy the SVG into **Drop here Helocut** (vinyl cutter) or **Drop here Axidraw** (pen plotter).
+2. Helocut: load the vinyl and set the starting point on the plotter. AxiDraw: load paper and a pen and move the pen by hand to the home corner (top left).
 3. Check the job on the display, scan the QR code with a phone and tap **Start**.
-4. Set the plotter to online if it isn't already. Cutting starts.
-5. To stop, delete the file from **Cutting** and press **Pause** on the plotter. Which plotter button aborts a cut at once is still to be confirmed.
+4. Helocut: set the plotter to online if it isn't already. Cutting starts. AxiDraw: it plots at once. When it has finished, it lifts the pen and releases the motors, so it can be moved to a new starting position by hand.
+5. To stop, delete the file from **Cutting**. The AxiDraw then lifts the pen and releases the motors. For the Helocut, also press **Pause** on the plotter. Which plotter button aborts a cut at once is still to be confirmed.
 
 Plotting a file workflow:
 
 ```mermaid
 flowchart LR
-    drop["Drop here"] --> check{"Can it be cut?"}
+    drop["Drop here Helocut / Axidraw"] --> check{"Can it be cut or drawn?"}
     check -- yes --> waiting["Waiting<br/>until QR release"]
     check -- no --> failed["Failed<br/>with a reason file"]
-    waiting -- Start --> cutting["Cutting<br/>starts when online"]
+    waiting -- Start --> cutting["Cutting<br/>Helocut: starts when online<br/>AxiDraw: starts at once"]
     waiting -- cancelled --> failed
     cutting --> done["Done"]
     cutting -- stopped --> failed
@@ -50,14 +54,16 @@ The display shows the next job or the latest error. Waiting labels come first be
 
 | State | Display shows |
 | --- | --- |
-| Ready | "Ready" and the folder address |
+| Ready | "Ready" and the folder address with both drop folders |
 | Job waiting | Job number, file name, size in mm, number of jobs behind it, QR code |
 | Released, plotter offline | "Set plotter to online" |
 | Cutting | File name and progress |
 | Failed | File name and reason, such as "Convert text to paths" |
+| AxiDraw job waiting | The same, with `[Axidraw]` in front of the file name (`[Helocut]` for the cutter) |
+| AxiDraw plotting | "Drawing", file name and progress (estimated from the expected plotting time) |
 | No network | "No connection" |
 
-The QR code opens the EasyLabelPrinting PWA, extended by a plotter page with **Start** and **Cancel** buttons.
+The QR code opens the EasyLabelPrinting PWA, extended by a plotter page with **Start** and **Cancel** buttons. The link carries `dev=axidraw` for AxiDraw jobs, so the page says "Penplotter Auftrag" and describes a pen plot. The same code and the same messages serve both plotters, because job numbers are shared over both devices.
 
 Anyone can read and send messages on a public broker, so each release is protected:
 
@@ -71,17 +77,24 @@ Anyone can read and send messages on a public broker, so each release is protect
 
 The drawing is turned by 90 degrees onto the plotter. Its height runs along the knife, and its width runs along the roll. The plotter's sticker calls the roll movement the x-axis and the knife the y-axis. HPGL uses the opposite naming: its X is the knife and its Y is the roll movement. The code and `pi/config.py` use the names *knife* and *roll* to avoid the confusion.
 
+The first test cut came out turned 90 degrees counterclockwise, so both direction options (`PLOTTER_FLIP_KNIFE` and `PLOTTER_FLIP_ROLL`) are set. That turns the output by 180 degrees: it now comes out turned 90 degrees clockwise, and the vinyl is turned by hand to read it. The check with an asymmetric shape (section 7.3) is still open.
+
+The AxiDraw is set up so that a plot comes out turned 90 degrees counterclockwise on the paper. `plot_svg.py` therefore rotates every drawing 90 degrees clockwise before plotting (`ROTATE_CW_DEG`), and the result looks as it does on screen. The size limit applies to the drawing as it looks on screen.
+
 ## 4. Hardware
 
 | Part | Use | Connection to the Pi |
 | --- | --- | --- |
-| Raspberry Pi 2 B | Runs the label printer and the plotter | |
-| Helocut HSP-1360 | Cuts vinyl | Old USB-to-serial converter, free USB port |
+| Raspberry Pi 2 B | Runs the label printer and both plotters | |
+| Helocut HSP-1360 | Cuts vinyl | Old USB-to-serial converter, free USB port (`/dev/ttyUSB0`) |
+| AxiDraw V3 (EiBotBoard) | Draws with a pen | USB, appears as `/dev/ttyACM0` |
 | Brother QL-820NWB | Prints labels | USB |
 | 1.54" e-paper display (200 × 200 px) | Shared by both devices | SPI |
 | Edimax Wi-Fi adapter | Network | USB |
 
 If the old converter doesn't work with Linux, replace it with a current one.
+
+The Pi powers the label printer, the converter, the AxiDraw and the Wi-Fi adapter over USB. After the AxiDraw was added, the converter dropped out once (`failed to send control message`) and had to be replugged. `vcgencmd get_throttled` reports `0x50000`: undervoltage has happened. The power supply (section 7.3) is therefore more urgent than before.
 
 The plotter must be able to pause the data when it is offline or its memory is full. This can be a software handshake (XON/XOFF), or a hardware handshake if the converter supports it.
 
@@ -106,12 +119,12 @@ The first version cuts one file at a time, at its original size. Blade pressure 
 | --- | --- | --- |
 | F1 | Pickup | Check a file only after it has finished copying. |
 | F2 | Size | Cut at the real size stored in the SVG. If it has only pixel sizes, assume 96 pixels per inch. |
-| F3 | Content | Cut the path of every visible shape. Ignore colour and line thickness. |
-| F4 | Content | Reject files that contain text, images or clipping masks. The reason file tells the user to convert text to paths. |
-| F5 | Height | Reject drawings higher than the maximum cutting height of 1200 mm. The height runs along the knife. The width runs along the roll and has no limit. |
+| F3 | Content | Cut or draw the path of every visible shape. Ignore colour and line thickness. |
+| F4 | Content | Reject files that contain text, images or clipping masks (the AxiDraw: text and images). The reason file tells the user to convert text to paths. Text that draws nothing is ignored: text with no characters, text that is not rendered (`display:none`, `visibility:hidden`), and for the AxiDraw white or unfilled text, such as the original that Inkscape's Hershey Text extension leaves behind. |
+| F5 | Height | Helocut: reject drawings higher than the maximum cutting height of 1200 mm. The height runs along the knife. The width runs along the roll and has no limit. |
 | F6 | Position | Start the drawing at the point set on the plotter, without empty margins. |
 | F7 | Quality | Cut inner shapes before outer ones. Correct for the blade offset and overlap the ends of closed shapes. |
-| F8 | Queue | Queue further files in order of arrival. Each one needs its own release. |
+| F8 | Queue | Queue further files in order of arrival, over both plotters. Each one needs its own release. |
 | F9 | Release | Cut only after someone scans the job's QR code and taps **Start**. |
 | F10 | Security | Accept **Start** and **Cancel** only with the waiting job's current key. |
 | F11 | Plotter offline | Hold a released file and start it as soon as the plotter is online. |
@@ -121,6 +134,9 @@ The first version cuts one file at a time, at its original size. Blade pressure 
 | F15 | Display | Show the next job, progress and errors on the e-paper display. |
 | F16 | Label printer | Label printing keeps working during a cut. |
 | F17 | Clean-up | Delete files from **Done** and **Failed** after 7 days. |
+| F18 | AxiDraw | Draw within an area of 300 mm × 200 mm (the drawing's width × height as on screen). Reject larger drawings. Start at the home corner without empty margin. |
+| F19 | AxiDraw | After every plot, also after an error or a stop, lift the pen and release the motors, so the plotter can be moved to a new starting position by hand. |
+| F20 | Devices | One drop folder and one queue per plotter, one release and one QR code for both. Job numbers are shared. Show the oldest waiting job. Run only one job at a time over both plotters: a release while one runs is answered with `busy`. Each queue handles only its own files, also after a restart. |
 
 ## 6. Software configuration
 
@@ -129,9 +145,10 @@ The plotter is a new module in the EasyLabelPrinting program, on the same Pi.
 | Part | Configuration |
 | --- | --- |
 | Operating system | Raspberry Pi OS Lite, as already installed |
-| Job folder | `\\fablabnas\scratch\0_Printserver-Plotter` on the NAS (10.0.0.10). The Pi mounts it with `cifs-utils` at `/mnt/plotter`, using a read/write account kept in `/etc/plotter-nas.cred` (mode 600). The subfolders **Drop here**, **Waiting**, **Cutting**, **Done** and **Failed** live inside it. |
-| SVG conversion | `python3-svgelements`, output as HPGL |
-| Plotter connection | `python3-serial`, on the USB converter |
+| Job folder | `\\fablabnas\scratch\0_Printserver-Plotter` on the NAS (10.0.0.10). The Pi mounts it with `cifs-utils` at `/mnt/plotter`, using a read/write account kept in `/etc/plotter-nas.cred` (mode 600). The subfolders **Drop here Helocut**, **Drop here Axidraw**, **Waiting**, **Cutting**, **Done** and **Failed** live inside it. The last four are shared by both devices; a device's files are named `<job>_<Device>_<name>`, for example `0008_Axidraw_logo.svg`. |
+| SVG conversion | Helocut: `python3-svgelements`, output as HPGL. AxiDraw: `axidraw/plot_svg.py` checks the file and rewrites it for `pyaxidraw` |
+| Plotter connection | Helocut: `python3-serial`, on the USB converter. AxiDraw: `pyaxidraw` over USB |
+| AxiDraw environment | Virtual environment `~/axidraw-venv` with `pyaxidraw` and `svgelements`, script `~/axidraw/plot_svg.py`, system package `libxslt1.1`. The service starts the plot as a separate process, ends it to stop, and the script releases the motors at the end |
 | Service | `easylabel`, the existing service, starts with the Pi and restarts after a crash |
 | PWA | <https://jonahpi.github.io/EasyLabelPrinting/>, extended by a plotter page |
 | MQTT broker | `broker.hivemq.com`, encrypted. Port 8883 for the Pi, port 8884 (WebSocket) for the PWA. |
@@ -146,7 +163,7 @@ The plotter is a new module in the EasyLabelPrinting program, on the same Pi.
 | `easyplot/release` | PWA to Pi | Job number, key, and start or cancel | New |
 | `easyplot/status` | Pi to PWA | Job number and its state | New |
 
-Messages on `easyplot/release` are `{"job", "key", "action": "start"|"cancel", "req"}`. The Pi answers on `easyplot/status` with the same `job` and `req` and a state of `released`, `cancelled`, `rejected` or `busy`. Later it publishes `done`, `failed` or `cancelled` for the job, without `req`. The key belongs to the job at the head of the queue, and the Pi creates it only when it draws that job's QR code.
+The topics serve both plotters, because job numbers are shared. Messages on `easyplot/release` are `{"job", "key", "action": "start"|"cancel", "req"}`. The Pi answers on `easyplot/status` with the same `job` and `req` and a state of `released`, `cancelled`, `rejected` or `busy`. Later it publishes `done`, `failed` or `cancelled` for the job, without `req`. The key belongs to the job at the head of the queue, and the Pi creates it only when it draws that job's QR code.
 
 ### Plotter settings (`pi/config.py`)
 
@@ -157,9 +174,22 @@ Messages on `easyplot/release` are `{"job", "key", "action": "start"|"cancel", "
 | Overlap on closed shapes | 1 mm |
 | Maximum cutting height (along the knife) | 1200 mm |
 | Scale along the knife and along the roll | 1.0 each, to be calibrated |
-| Direction along the knife and along the roll | Not flipped, to be set by a test cut |
+| Direction along the knife and along the roll | Both flipped (after the first test cut came out turned 90 degrees counterclockwise), to be confirmed by the "R" test |
 | Port | `/dev/ttyUSB0`, to be confirmed |
 | Baud rate and handshake | Read from the plotter |
+| Drop folder | `Drop here Helocut` (`PLOTTER_DROP_FOLDER`) |
+
+### AxiDraw settings (`pi/config.py`, `axidraw/plot_svg.py`)
+
+| Setting | Value |
+| --- | --- |
+| Enabled | `AXIDRAW_ENABLED = True`. `False` runs the vinyl cutter alone |
+| Drop folder | `Drop here Axidraw` (`AXIDRAW_DROP_FOLDER`), inside the job folder `PLOTTER_JOB_ROOT` |
+| Script folder and Python | `/home/pi/axidraw` and `/home/pi/axidraw-venv/bin/python` |
+| Model | AxiDraw V3 (`pyaxidraw` model 1) |
+| Drawing area | 300 mm × 200 mm, measured on the fablab machine (`MAX_WIDTH_MM`, `MAX_HEIGHT_MM` in `plot_svg.py`) |
+| Rotation | 90 degrees clockwise before plotting (`ROTATE_CW_DEG`) |
+| Page margin | 5 mm around the drawing, because `pyaxidraw` drops edges that lie exactly on the page border |
 
 ## 7. Open actions
 
@@ -200,10 +230,16 @@ Do this first, because everything else depends on it.
 - [x] Mount the NAS folder on the Pi, create the subfolders and add the job queue. Handle a NAS that is unreachable (keep the display and label printer working, retry the mount).
 - [x] Add the plotter screens to the display.
 - [x] Add the plotter page to the PWA and the `easyplot/` topics.
-- [ ] Cut an asymmetric shape (such as an "R") on paper and check the direction. If it comes out mirrored or backwards, set `PLOTTER_FLIP_KNIFE` or `PLOTTER_FLIP_ROLL`.
+- [x] Fix: the second cut moved only the knife and not the axes until the plotter was restarted. Cause: the trailing `SP0` in the generated HPGL. It is removed.
+- [x] Ignore invisible and empty text in the SVG check instead of rejecting the file.
+- [x] Add the AxiDraw: install `pyaxidraw` on the Pi, run a test plot, release the motors after a plot, add the queue, the shared QR release, the display screens and the web app wording.
+- [x] One drop folder per device, with shared `Waiting`, `Cutting`, `Done` and `Failed`.
+- [ ] Cut an asymmetric shape (such as an "R") on vinyl and check the direction with both flip options set. If it comes out mirrored or turned, change `PLOTTER_FLIP_KNIFE` or `PLOTTER_FLIP_ROLL`.
+- [ ] Test stopping an AxiDraw plot on the machine (delete the file from **Cutting**): the pen lifts and the motors are released.
+- [ ] Watch whether a long vinyl cut blocking the AxiDraw is a problem in practice (one job at a time over both plotters).
 - [ ] Run the acceptance tests with a pen or scrap vinyl.
 - [ ] Calibrate the plotter along the knife (it cuts about 2 to 2.5 % too long; the roll axis is exact). Then set `PLOTTER_KNIFE_SCALE` if the plotter itself can't be corrected.
-- [ ] Fix the Pi's power supply. `vcgencmd get_throttled` reported undervoltage, and the Pi dropped off the network once. Use a 5 V, 2.5 A supply or a powered USB hub.
+- [ ] Fix the Pi's power supply. `vcgencmd get_throttled` reported undervoltage, the Pi dropped off the network once, and the USB-serial converter dropped out after the AxiDraw was added. Use a 5 V, 2.5 A supply or a powered USB hub.
 - [ ] Decide on blade offset compensation (the Pi doesn't do it yet).
 
 ## 8. Acceptance tests
@@ -223,3 +259,14 @@ Do this first, because everything else depends on it.
 | Start message without the current key | Nothing is cut |
 | Label printed during a cut | Label prints, and the cut continues without a pause |
 | New user with a Windows PC | Cuts a file using only the workflow steps |
+| AxiDraw: 50 × 30 mm rectangle and a triangle | Right size, as on screen, pen lifts between the shapes |
+| AxiDraw: two jobs one after the other, no restart | Both are drawn |
+| AxiDraw: SVG containing text | Moves to **Failed** with a reason the user understands |
+| AxiDraw: drawing larger than 300 × 200 mm | Moves to **Failed**, and the plotter doesn't move |
+| AxiDraw: SVG with an empty or white text object (Hershey Text) | Is accepted and drawn |
+| AxiDraw: file deleted from **Cutting** | Pen lifts and the motors are released |
+| AxiDraw: after a finished plot | Motors are released, the plotter can be moved by hand |
+| Pi restarted during an AxiDraw plot | File moves to **Failed**, and plotting doesn't resume |
+| Helocut and AxiDraw job waiting at the same time | The oldest is shown with one QR code, the other follows |
+| Release while the other plotter is running | Answered with `busy`, the key stays valid |
+| A file named `Axidraw_logo.svg` in `Drop here Helocut` | Stays in the Helocut queue and is not taken over by the AxiDraw |
