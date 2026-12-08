@@ -103,6 +103,21 @@ def normalise(svg_path, rotate_cw_deg=ROTATE_CW_DEG):
     return text, w_mm, h_mm
 
 
+def release_motors():
+    """Pen up and motors off, so the plotter can be moved to a new starting position.
+    Runs even after an error or a stop. A failure here must not hide the plot result."""
+    try:
+        from pyaxidraw import axidraw
+        ad = axidraw.AxiDraw()
+        ad.plot_setup()
+        ad.options.mode = 'manual'
+        ad.options.manual_cmd = 'disable_xy'      # also raises the pen first
+        ad.plot_run()
+        print('Motors released')
+    except Exception as e:
+        print(f'Could not release the motors: {e}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('svg')
@@ -132,8 +147,12 @@ def main():
     ad.options.model = 1                          # AxiDraw V3
     ad.options.report_time = True
     ad.options.preview = args.preview
-    ad.plot_run()
-    code = ad.errors.code
+    try:
+        ad.plot_run()
+        code = ad.errors.code
+    finally:
+        if not args.preview:
+            release_motors()                      # so the carriage can be moved by hand
     print(f'Plotter error code: {code}')
     return 0 if code == 0 else 3
 
