@@ -37,6 +37,32 @@ def load_checker(script_dir):
     return convert
 
 
+class HandwritingRenderer:
+    """Text to a handwriting SVG: runs axidraw/handwriting.py in the AxiDraw environment.
+    The text goes in on stdin and is never logged. Raises ConversionError with a message for the user."""
+    def __init__(self, script_dir, python, timeout=90):
+        self.script = os.path.join(script_dir, 'handwriting.py')
+        self.python, self.timeout = python, timeout
+
+    def render(self, text, fmt):
+        from . import svg_to_hpgl as conv
+        tmp = tempfile.mkdtemp(prefix='handwriting-')
+        out = os.path.join(tmp, 'text.svg')
+        try:
+            r = subprocess.run([self.python, '-I', self.script, '--format', fmt, '--out', out],
+                               input=text.encode('utf-8'), capture_output=True, timeout=self.timeout)
+            if r.returncode == 2:
+                lines = [ln for ln in r.stdout.decode('utf-8', 'replace').splitlines() if ln.strip()]
+                raise conv.ConversionError((lines[-1] if lines else 'Rejected').removeprefix('REJECTED: '))
+            if r.returncode != 0:
+                log.error('Handwriting renderer failed (exit %s)', r.returncode)    # no output: it may hold text
+                raise RuntimeError('handwriting renderer failed')
+            with open(out, encoding='utf-8') as f:
+                return f.read()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class AxiDrawRunner:
     def __init__(self, script_dir, python, poll=0.2, stop_grace=15):
         self.script = os.path.join(script_dir, 'plot_svg.py')

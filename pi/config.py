@@ -53,4 +53,12 @@ PLOTTER_KEY_TTL_SECONDS = 300
 AXIDRAW_ENABLED        = True
 AXIDRAW_DROP_FOLDER    = "Drop here Axidraw"                # in PLOTTER_JOB_ROOT; Waiting/Cutting/Done/Failed are shared
 AXIDRAW_SCRIPT_DIR     = "/home/pi/axidraw"                 # holds plot_svg.py
-AXIDRAW_PYTHON         = "/home/pi/axidraw-venv/bin/python" # venv with pyaxidraw and svgelements
+AXIDRAW_PYTHON         = "/home/pi/axidraw-venv/bin/python" # venv with pyaxidraw, svgelements and hershey-fonts
+
+# Handwriting text typed in the app (one job per copy; the text is never kept, logged or shown)
+AXIDRAW_TEXT_ENABLED   = True
+AXIDRAW_TEXT_FORMATS   = ("postkarte", "halbe", "adress")   # post card, half, address label (see handwriting.py)
+AXIDRAW_TEXT_MAX_CHARS = 600
+AXIDRAW_TEXT_MAX_COPIES = 20
+AXIDRAW_TEXT_MAX_WAITING = 20      # waiting text jobs in total
+AXIDRAW_TEXT_KEEP_HOURS = 6        # a text nobody started is dropped after this long

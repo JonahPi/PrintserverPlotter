@@ -1,5 +1,6 @@
 import os, sys, tempfile, time, unittest
-from plotter.axidraw_out import AxiDrawRunner
+from plotter import svg_to_hpgl as conv
+from plotter.axidraw_out import AxiDrawRunner, HandwritingRenderer
 
 FAKE = '''
 import sys, time
@@ -51,6 +52,49 @@ class T(unittest.TestCase):
         stop = lambda: time.time() - t0 > 0.5
         self.assertFalse(self.r.send(self.job('slow'), should_stop=stop))
         self.assertLess(time.time() - t0, 10)
+
+
+FAKE_HW = """
+import sys
+args = sys.argv[1:]
+fmt = args[args.index('--format') + 1]
+out = args[args.index('--out') + 1]
+text = sys.stdin.buffer.read().decode('utf-8')
+if text.startswith('reject'):
+    print('REJECTED: These characters cannot be drawn: x'); sys.exit(2)
+if text.startswith('crash'):
+    sys.stderr.write('Traceback ... ' + text); sys.exit(1)
+open(out, 'w', encoding='utf-8').write('<svg fmt="%s" n="%d"/>' % (fmt, len(text)))
+print('OK')
+"""
+
+
+class H(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        with open(os.path.join(self.d, 'handwriting.py'), 'w') as f:
+            f.write(FAKE_HW)
+        self.r = HandwritingRenderer(self.d, sys.executable)
+
+    def test_renders_with_the_format_and_the_text_on_stdin(self):
+        self.assertEqual(self.r.render('Hällo', 'adress'), '<svg fmt="adress" n="5"/>')
+
+    def test_rejection_becomes_a_conversion_error_with_the_message(self):
+        with self.assertRaisesRegex(conv.ConversionError, '^These characters cannot be drawn: x$'):
+            self.r.render('reject me', 'adress')
+
+    def test_crash_is_an_error_without_the_output(self):
+        with self.assertLogs('plotter.axidraw_out', level='ERROR') as cm:
+            with self.assertRaises(RuntimeError) as ctx:
+                self.r.render('crash Geheim', 'adress')
+        self.assertNotIn('Geheim', ' '.join(cm.output))
+        self.assertNotIn('Geheim', str(ctx.exception))
+
+    def test_leaves_no_temp_files(self):
+        import glob, tempfile as tf
+        before = set(glob.glob(os.path.join(tf.gettempdir(), 'handwriting-*')))
+        self.r.render('x', 'adress')
+        self.assertEqual(set(glob.glob(os.path.join(tf.gettempdir(), 'handwriting-*'))), before)
 
 
 if __name__ == '__main__':

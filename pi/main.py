@@ -14,6 +14,7 @@ from qr_generator import make_qr_image, make_home_image
 try:
     from plotter.jobqueue import JobQueue, JobNumbers
     from plotter.group import QueueGroup
+    from plotter.textjobs import TextJobs, TOPIC_TEXT
     from plotter.controller import PlotController, TOPIC_RELEASE as PLOT_TOPIC_RELEASE, TOPIC_STATUS as PLOT_TOPIC_STATUS
     from plotter.serial_out import PlotterPort
     from plotter.svg_to_hpgl import Settings as PlotSettings
@@ -152,6 +153,7 @@ def main():
                 overlap_mm=config.PLOTTER_OVERLAP_MM, blade_offset_mm=config.PLOTTER_BLADE_OFFSET_MM)
             numbers = JobNumbers()                # one numbering for all devices
             queues = []
+            axi_queue = None
             try:
                 port = PlotterPort(config.PLOTTER_PORT, config.PLOTTER_BAUD)
                 queues.append(JobQueue(config.PLOTTER_JOB_ROOT, port, settings,
@@ -165,13 +167,15 @@ def main():
             if config.AXIDRAW_ENABLED:
                 try:
                     from plotter.axidraw_out import AxiDrawRunner, load_checker
-                    queues.append(JobQueue(config.PLOTTER_JOB_ROOT,
-                                           AxiDrawRunner(config.AXIDRAW_SCRIPT_DIR, config.AXIDRAW_PYTHON),
-                                           stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
-                                           keep_days=config.PLOTTER_KEEP_DAYS,
-                                           convert=load_checker(config.AXIDRAW_SCRIPT_DIR),
-                                           device='Axidraw', kind='drawer', numbers=numbers,
-                                           drop=config.AXIDRAW_DROP_FOLDER))
+                    axi_queue = JobQueue(config.PLOTTER_JOB_ROOT,
+                                         AxiDrawRunner(config.AXIDRAW_SCRIPT_DIR, config.AXIDRAW_PYTHON),
+                                         stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
+                                         keep_days=config.PLOTTER_KEEP_DAYS,
+                                         convert=load_checker(config.AXIDRAW_SCRIPT_DIR),
+                                         device='Axidraw', kind='drawer', numbers=numbers,
+                                         drop=config.AXIDRAW_DROP_FOLDER,
+                                         private_keep_hours=config.AXIDRAW_TEXT_KEEP_HOURS)
+                    queues.append(axi_queue)
                     log.info('AxiDraw enabled, drop folder %s', config.AXIDRAW_DROP_FOLDER)
                 except Exception:
                     log.exception('AxiDraw could not start.')
@@ -184,6 +188,14 @@ def main():
             jq.on_change = lambda: None
             plot['ctl'], plot['queue'] = ctl, jq
             extra[PLOT_TOPIC_RELEASE] = ctl.on_release
+            if axi_queue is not None and config.AXIDRAW_TEXT_ENABLED:
+                from plotter.axidraw_out import HandwritingRenderer
+                texts = TextJobs(axi_queue, HandwritingRenderer(config.AXIDRAW_SCRIPT_DIR, config.AXIDRAW_PYTHON),
+                                 lambda t, p: mqtt.publish(t, p), formats=config.AXIDRAW_TEXT_FORMATS,
+                                 max_chars=config.AXIDRAW_TEXT_MAX_CHARS, max_copies=config.AXIDRAW_TEXT_MAX_COPIES,
+                                 max_waiting=config.AXIDRAW_TEXT_MAX_WAITING)
+                extra[TOPIC_TEXT] = texts.on_text
+                log.info('Handwriting text jobs enabled')
         except Exception:
             log.exception('Plotter could not start — continuing with label printing only.')
 

@@ -22,6 +22,7 @@ from . import svg_to_hpgl as conv
 log = logging.getLogger(__name__)
 DROP, WAITING, CUTTING, DONE, FAILED = 'Drop here', 'Waiting', 'Cutting', 'Done', 'Failed'
 NAME_RE = re.compile(r'^(\d{4})_(.+)$')
+PRIVATE = 'text~'     # name prefix of jobs made from text typed in the app: no content in names, files deleted at the end
 
 
 class JobNumbers:
@@ -45,12 +46,13 @@ class JobQueue:
     what `port.send(payload, ...)` sends; the default is SVG to HPGL for the vinyl cutter."""
     def __init__(self, root, port, settings=None, stable_seconds=3, keep_days=7,
                  on_change=lambda: None, on_result=lambda job, state: None,
-                 convert=None, device='', kind='cutter', numbers=None, drop=DROP):
+                 convert=None, device='', kind='cutter', numbers=None, drop=DROP, private_keep_hours=6):
         self.root, self.port = root, port
         self.settings = settings or conv.Settings()
         self.convert = convert or (lambda path: conv.convert(path, self.settings))
         self.device, self.kind = device, kind      # kind: 'cutter' (needs online) or 'drawer'
         self.drop = drop                           # this device's drop folder
+        self.private_keep_hours = private_keep_hours   # waiting text jobs older than this are dropped
         self._tag = f'{device}_' if device else ''  # in front of the file name in the shared folders
         self.numbers = numbers or JobNumbers()
         self.stable_seconds, self.keep_days, self.on_change = stable_seconds, keep_days, on_change
@@ -78,6 +80,19 @@ class JobQueue:
             return re.match(r'^(\d{4})_' + re.escape(self._tag) + '(.+)$', f)
         return m
 
+    @staticmethod
+    def _private(name):
+        """True for a job made from text typed in the app (name without job number and device)."""
+        return name.startswith(PRIVATE)
+
+    @staticmethod
+    def _shown(name):
+        """Name for the display and the log. Text jobs never show anything but 'Text 2/5'."""
+        if not name.startswith(PRIVATE):
+            return name
+        m = re.match(r'^(\d+)of(\d+)', name[len(PRIVATE):])
+        return f'Text {m.group(1)}/{m.group(2)}' if m else 'Text'
+
     # ── F13: never resume a cut after restart ────────────────────────────────
     def _recover(self):
         for f in os.listdir(self._p(CUTTING)):
@@ -98,10 +113,15 @@ class JobQueue:
             shutil.move(path, dst)
         with open(dst + '.reason.txt', 'w', encoding='utf-8') as f:
             f.write(reason + '\n')
-        log.warning('Failed: %s: %s', name, reason)
         m = self._mine(name)
-        if reason != 'Cancelled':
-            self.last_error = (m.group(2) if m else name, reason, time.time())
+        if m and self._private(m.group(2)):
+            try:
+                os.remove(dst)                    # keep the reason file, never the text
+            except OSError:
+                pass
+        log.warning('Failed: %s: %s', self._shown(m.group(2)) if m else name, reason)
+        if reason not in ('Cancelled', 'Expired'):
+            self.last_error = (self._shown(m.group(2)) if m else name, reason, time.time())
         if m:
             self.on_result(int(m.group(1)), 'cancelled' if reason == 'Cancelled' else 'failed')
         self.on_change()
@@ -148,7 +168,7 @@ class JobQueue:
                 return self._fail(self._p(FAILED, dst), f'Could not read the file ({e})')
             shutil.move(path, self._p(WAITING, dst))
             self._dims[n] = dims
-            log.info('Waiting: job %d %s %.0fx%.0f mm', n, name, *dims)
+            log.info('Waiting: job %d %s %.0fx%.0f mm', n, self._shown(name), *dims)
             self.on_change()
 
     # ── Queue view ───────────────────────────────────────────────────────────
@@ -158,7 +178,7 @@ class JobQueue:
         for f in sorted(os.listdir(self._p(WAITING))):
             m = self._mine(f)
             if m:
-                out.append((int(m.group(1)), m.group(2), self._dims.get(int(m.group(1)), (0, 0))))
+                out.append((int(m.group(1)), self._shown(m.group(2)), self._dims.get(int(m.group(1)), (0, 0))))
         return out
 
     # ── F9: release / cancel ─────────────────────────────────────────────────
@@ -180,10 +200,34 @@ class JobQueue:
             for f in os.listdir(self._p(CUTTING)):
                 m = self._mine(f)
                 if m:
-                    return m.group(2)
+                    return self._shown(m.group(2))
         except OSError:
             pass
         return ''
+
+    def waiting_text_jobs(self):
+        """Number of text jobs of this queue that are waiting."""
+        return sum(1 for f in os.listdir(self._p(WAITING))
+                   if (m := self._mine(f)) and self._private(m.group(2)))
+
+    def submit_text(self, svg_text, label):
+        """Put a generated SVG (from text typed in the app) into the queue as a waiting job.
+        `label` is e.g. '2of5'. Returns the job number; raises ConversionError if the SVG is refused."""
+        with self.lock:
+            n = self.numbers.take()
+            dst = f'{n:04d}_{self._tag}{PRIVATE}{label}.svg'
+            path = self._p(WAITING, dst)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(svg_text)
+            try:
+                _, dims = self.convert(path)
+            except Exception:
+                os.remove(path)
+                raise
+            self._dims[n] = dims
+            log.info('Waiting: job %d %s %.0fx%.0f mm', n, self._shown(PRIVATE + label), *dims)
+        self.on_change()
+        return n
 
     def cancel(self, job):
         with self.lock:
@@ -212,7 +256,10 @@ class JobQueue:
                                 should_stop=lambda: not os.path.exists(path),   # F12
                                 on_progress=self._progress)
             if ok:
-                shutil.move(path, self._p(DONE, f))
+                if self._private(self._mine(f).group(2)):
+                    os.remove(path)               # text jobs leave nothing behind
+                else:
+                    shutil.move(path, self._p(DONE, f))
                 self.on_result(int(NAME_RE.match(f).group(1)), 'done')
             else:
                 self._fail(path, 'Stopped')
@@ -232,7 +279,16 @@ class JobQueue:
 
     # ── F17 ──────────────────────────────────────────────────────────────────
     def cleanup(self, now=None):
-        limit = (time.time() if now is None else now) - self.keep_days * 86400
+        now = time.time() if now is None else now
+        old = now - self.private_keep_hours * 3600
+        for f in os.listdir(self._p(WAITING)):        # a text nobody started does not stay on the NAS
+            m = self._mine(f)
+            try:
+                if m and self._private(m.group(2)) and os.path.getmtime(self._p(WAITING, f)) < old:
+                    self._fail(self._p(WAITING, f), 'Expired')
+            except OSError:
+                pass
+        limit = now - self.keep_days * 86400
         for d in (DONE, FAILED):
             for f in os.listdir(self._p(d)):
                 p = self._p(d, f)
