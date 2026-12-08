@@ -34,7 +34,8 @@ QR_BORDER_BOXES = 1   # minimal quiet zone
 PLOTTER_ENABLED        = True
 PLOTTER_PORT           = "/dev/ttyUSB0"
 PLOTTER_BAUD           = 9600           # 8N1, XON/XOFF
-PLOTTER_JOB_ROOT       = "/mnt/plotter" # NAS share mounted via /etc/fstab
+PLOTTER_JOB_ROOT       = "/mnt/plotter" # NAS share mounted via /etc/fstab; Waiting/Cutting/Done/Failed are shared
+PLOTTER_DROP_FOLDER    = "Drop here Helocut"
 PLOTTER_UNITS_PER_MM   = 40
 PLOTTER_KNIFE_SCALE    = 1.0            # along the knife (HPGL X); calibrate (measured ~+2 %)
 PLOTTER_ROLL_SCALE     = 1.0            # along the roll movement (HPGL Y); exact so far
@@ -50,6 +51,6 @@ PLOTTER_KEY_TTL_SECONDS = 300
 
 # AxiDraw V3 pen plotter - a second queue behind the same QR release (one job at a time)
 AXIDRAW_ENABLED        = True
-AXIDRAW_JOB_ROOT       = "/mnt/plotter/AxiDraw"             # same NAS mount, own Drop here / Waiting / ... folders
+AXIDRAW_DROP_FOLDER    = "Drop here Axidraw"                # in PLOTTER_JOB_ROOT; Waiting/Cutting/Done/Failed are shared
 AXIDRAW_SCRIPT_DIR     = "/home/pi/axidraw"                 # holds plot_svg.py
 AXIDRAW_PYTHON         = "/home/pi/axidraw-venv/bin/python" # venv with pyaxidraw and svgelements

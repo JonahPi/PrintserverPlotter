@@ -80,8 +80,9 @@ def make_ready(folder=NAS_FOLDER, drawer=False):
     _center(d, 112, 'Copy your SVG to:', f)
     for i, line in enumerate(folder):          # two explicit lines, never wrapped mid-name
         _center(d, 134 + i * 16, line + (chr(92) if i == 0 else ''), _font(12))
-    if drawer:                                  # a second device: say which folder is which
-        _center(d, 170, 'Pen plotter: AxiDraw' + chr(92), _font(11))
+    if drawer:                                  # two devices: one drop folder each
+        _center(d, 168, 'Drop here Helocut', _font(12))
+        _center(d, 182, 'Drop here Axidraw', _font(12))
     return img
 
 

@@ -1,10 +1,14 @@
 """Folder-based job queue on the NAS share (FSD F1, F8, F9, F11-F13, F17).
 
 root/
-  Drop here/   users copy SVGs here
+  Drop here Helocut/   users copy SVGs for the vinyl cutter here
+  Drop here Axidraw/   ... or for the pen plotter here (one drop folder per device)
   Waiting/     checked and converted, waiting for the QR release
   Cutting/     released; deleting the file stops the cut
   Done/ Failed/  results (Failed holds a <file>.reason.txt)
+
+Waiting, Cutting, Done and Failed are shared by the devices. A device's files are named
+<job>_<Device>_<name>, e.g. 0007_Axidraw_logo.svg, so each queue handles only its own.
 """
 import logging
 import os
@@ -41,11 +45,13 @@ class JobQueue:
     what `port.send(payload, ...)` sends; the default is SVG to HPGL for the vinyl cutter."""
     def __init__(self, root, port, settings=None, stable_seconds=3, keep_days=7,
                  on_change=lambda: None, on_result=lambda job, state: None,
-                 convert=None, device='', kind='cutter', numbers=None):
+                 convert=None, device='', kind='cutter', numbers=None, drop=DROP):
         self.root, self.port = root, port
         self.settings = settings or conv.Settings()
         self.convert = convert or (lambda path: conv.convert(path, self.settings))
         self.device, self.kind = device, kind      # kind: 'cutter' (needs online) or 'drawer'
+        self.drop = drop                           # this device's drop folder
+        self._tag = f'{device}_' if device else ''  # in front of the file name in the shared folders
         self.numbers = numbers or JobNumbers()
         self.stable_seconds, self.keep_days, self.on_change = stable_seconds, keep_days, on_change
         self.on_result = on_result          # (job_no, 'done' | 'failed' | 'cancelled')
@@ -54,7 +60,7 @@ class JobQueue:
         self.progress, self.cutting_job, self.mounted = 0.0, None, True
         self._seen = {}          # path -> (size, mtime, first_stable_time)
         self._dims = {}          # job number -> (w_mm, h_mm)
-        for d in (DROP, WAITING, CUTTING, DONE, FAILED):
+        for d in (self.drop, WAITING, CUTTING, DONE, FAILED):
             os.makedirs(self._p(d), exist_ok=True)
         self.numbers.seed(max([int(m.group(1)) for d in (WAITING, CUTTING, DONE, FAILED)
                                for f in os.listdir(self._p(d)) if (m := NAME_RE.match(f))] or [0]))
@@ -63,12 +69,22 @@ class JobQueue:
     def _p(self, *a):
         return os.path.join(self.root, *a)
 
+    def _mine(self, f):
+        """Match of a job file that belongs to this queue, else None. Group 1 job number, 2 name."""
+        m = NAME_RE.match(f)
+        if m and self._tag:
+            if not m.group(2).startswith(self._tag):
+                return None
+            return re.match(r'^(\d{4})_' + re.escape(self._tag) + '(.+)$', f)
+        return m
+
     # ── F13: never resume a cut after restart ────────────────────────────────
     def _recover(self):
         for f in os.listdir(self._p(CUTTING)):
-            self._fail(self._p(CUTTING, f), 'Interrupted by a restart; start it again')
+            if self._mine(f):
+                self._fail(self._p(CUTTING, f), 'Interrupted by a restart; start it again')
         for f in sorted(os.listdir(self._p(WAITING))):    # re-validate waiting jobs
-            m = NAME_RE.match(f)
+            m = self._mine(f)
             if m and f.lower().endswith('.svg'):
                 try:
                     self._dims[int(m.group(1))] = self.convert(self._p(WAITING, f))[1]
@@ -83,7 +99,7 @@ class JobQueue:
         with open(dst + '.reason.txt', 'w', encoding='utf-8') as f:
             f.write(reason + '\n')
         log.warning('Failed: %s: %s', name, reason)
-        m = NAME_RE.match(name)
+        m = self._mine(name)
         if reason != 'Cancelled':
             self.last_error = (m.group(2) if m else name, reason, time.time())
         if m:
@@ -94,13 +110,13 @@ class JobQueue:
     def scan(self, now=None):
         now = time.time() if now is None else now
         try:
-            names = [f for f in os.listdir(self._p(DROP)) if not f.startswith(('.', '~', '$'))]
+            names = [f for f in os.listdir(self._p(self.drop)) if not f.startswith(('.', '~', '$'))]
             self.mounted = True
         except OSError:
             self.mounted = False
             return
-        for f in sorted(names, key=lambda n: os.path.getmtime(self._p(DROP, n))):
-            path = self._p(DROP, f)
+        for f in sorted(names, key=lambda n: os.path.getmtime(self._p(self.drop, n))):
+            path = self._p(self.drop, f)
             try:
                 st = os.stat(path)
             except OSError:
@@ -118,7 +134,7 @@ class JobQueue:
     def _accept(self, path):
         with self.lock:
             n, name = self.numbers.take(), os.path.basename(path)
-            dst = f'{n:04d}_{name}'
+            dst = f'{n:04d}_{self._tag}{name}'
             if not name.lower().endswith('.svg'):
                 shutil.move(path, self._p(FAILED, dst))
                 return self._fail(self._p(FAILED, dst), 'Only SVG files can be cut')
@@ -140,7 +156,7 @@ class JobQueue:
         """[(job_no, filename, (w_mm, h_mm))] in order of arrival."""
         out = []
         for f in sorted(os.listdir(self._p(WAITING))):
-            m = NAME_RE.match(f)
+            m = self._mine(f)
             if m:
                 out.append((int(m.group(1)), m.group(2), self._dims.get(int(m.group(1)), (0, 0))))
         return out
@@ -148,7 +164,7 @@ class JobQueue:
     # ── F9: release / cancel ─────────────────────────────────────────────────
     def _file_for(self, job):
         for f in os.listdir(self._p(WAITING)):
-            if f.startswith(f'{job:04d}_'):
+            if f.startswith(f'{job:04d}_') and self._mine(f):
                 return f
 
     @property
@@ -162,8 +178,9 @@ class JobQueue:
         """File name (without job number) of the file being cut, or ''."""
         try:
             for f in os.listdir(self._p(CUTTING)):
-                if NAME_RE.match(f):
-                    return f[5:]
+                m = self._mine(f)
+                if m:
+                    return m.group(2)
         except OSError:
             pass
         return ''

@@ -157,20 +157,22 @@ def main():
                 queues.append(JobQueue(config.PLOTTER_JOB_ROOT, port, settings,
                                        stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
                                        keep_days=config.PLOTTER_KEEP_DAYS,
-                                       device='Vinyl', kind='cutter', numbers=numbers))
+                                       device='Helocut', kind='cutter', numbers=numbers,
+                                       drop=config.PLOTTER_DROP_FOLDER))
                 log.info('Vinyl cutter enabled on %s, jobs in %s', config.PLOTTER_PORT, config.PLOTTER_JOB_ROOT)
             except Exception:
                 log.exception('Vinyl cutter could not start.')
             if config.AXIDRAW_ENABLED:
                 try:
                     from plotter.axidraw_out import AxiDrawRunner, load_checker
-                    queues.append(JobQueue(config.AXIDRAW_JOB_ROOT,
+                    queues.append(JobQueue(config.PLOTTER_JOB_ROOT,
                                            AxiDrawRunner(config.AXIDRAW_SCRIPT_DIR, config.AXIDRAW_PYTHON),
                                            stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
                                            keep_days=config.PLOTTER_KEEP_DAYS,
                                            convert=load_checker(config.AXIDRAW_SCRIPT_DIR),
-                                           device='AxiDraw', kind='drawer', numbers=numbers))
-                    log.info('AxiDraw enabled, jobs in %s', config.AXIDRAW_JOB_ROOT)
+                                           device='Axidraw', kind='drawer', numbers=numbers,
+                                           drop=config.AXIDRAW_DROP_FOLDER))
+                    log.info('AxiDraw enabled, drop folder %s', config.AXIDRAW_DROP_FOLDER)
                 except Exception:
                     log.exception('AxiDraw could not start.')
             if not queues:
