@@ -410,13 +410,16 @@ Implementation sketch:
 - **PWA.** `docs/app.js` adds the selection (default `var`), sends `fontsize` and shows the rejection reason as received. Config: `AXIDRAW_TEXT_FONT_SIZES = (3, 4, 5, 6)`.
 - **Tests.** Extend `axidraw/test_handwriting.py` (each size gives the right capital height, too much text is rejected, `var` is unchanged) and `plotter.test_textjobs` (valid and invalid `fontsize`).
 
-### 10.3 Open questions
+### 10.3 Font selection
+Next to the script - font, the user shall also be able to select "Normschrift" according to EN ISO 3098 to print text on the Axidraw.
+
+### 10.4 Open questions
 
 - [ ] Are 3, 4, 5 and 6 mm the right fixed sizes? Check with a test plot on the AxiDraw.
 - [ ] Should the frame for a file job have a small tolerance (for example 0 mm) or exactly the drawing's bounding box? The plan uses exactly the bounding box.
 - [ ] Should the frame also be available directly after the app sends the text, before the first QR scan? The plan says no: it needs the key from the QR code, as everything else.
 
-### 10.4 Steps
+### 10.5 Steps
 
 | Step | What | Status |
 | --- | --- | --- |
