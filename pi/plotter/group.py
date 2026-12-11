@@ -16,6 +16,10 @@ class QueueGroup:
         return next((q for q in self.queues if q.cutting_job is not None), None)
 
     @property
+    def aux(self):
+        return next((q.aux for q in self.queues if q.aux is not None), None)
+
+    @property
     def cutting_job(self):
         a = self.active
         return a.cutting_job if a else None
@@ -65,10 +69,26 @@ class QueueGroup:
         return q.cancel(job) if q else False
 
     def release(self, job):
-        if self.active is not None:                  # one job at a time over all devices
-            return False
-        q = self._owner(job)
+        q = self._idle_owner(job)
         return q.release(job) if q else False
+
+    def _idle_owner(self, job):
+        """The queue of a waiting job, or None while any head moves (one job at a time over all devices)."""
+        if self.active is not None or self.aux is not None:
+            return None
+        return self._owner(job)
+
+    def run_frame(self, job, done=lambda state: None):
+        q = self._idle_owner(job)
+        return q.run_frame(job, done) if q else False
+
+    def run_test_square(self, job, done=lambda state: None):
+        q = self._idle_owner(job)
+        return q.run_test_square(job, done) if q else False
+
+    def stop_aux(self):
+        for q in self.queues:
+            q.stop_aux()
 
     def scan(self):
         for q in self.queues:

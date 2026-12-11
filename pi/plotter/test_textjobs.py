@@ -1,10 +1,11 @@
 import os, tempfile, time, unittest
+from datetime import datetime
 
 from plotter import svg_to_hpgl as conv
 from plotter.controller import TOPIC_STATUS
 from plotter.jobqueue import JobNumbers, JobQueue
 from plotter.serial_out import DryRunPort
-from plotter.textjobs import TextJobs
+from plotter.textjobs import TextJobs, label_text
 
 SECRET = 'Frau Geheim, Hauptstrasse 7'
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="74mm" height="52mm" data-pen-frame="74x52"><path d="M 5 5 L 20 5"/></svg>'
@@ -14,8 +15,9 @@ class FakeRenderer:
     def __init__(self):
         self.calls, self.error = [], None
 
-    def render(self, text, fmt):
+    def render(self, text, fmt, size='var', font='hand'):
         self.calls.append((text, fmt))
+        self.options = (size, font)
         if self.error:
             raise self.error
         return SVG
@@ -58,6 +60,39 @@ class T(unittest.TestCase):
         for f in self.files('Waiting'):
             self.assertNotIn('Geheim', f)
             self.assertNotIn('Hauptstrasse', f)
+
+    def test_font_and_size_reach_the_renderer(self):
+        self.send()
+        self.assertEqual(self.r.options, ('var', 'hand'))             # missing: the defaults
+        self.send(font='norm', fontsize=4)
+        self.assertEqual(self.r.options, (4, 'norm'))
+
+    def test_unknown_font_or_size_is_rejected(self):
+        for kw in (dict(font='arial'), dict(font='arial', fontsize=4), dict(fontsize=7), dict(fontsize='4'),
+                   dict(fontsize=True), dict(fontsize=4.0)):
+            self.sent.clear()
+            self.assertEqual(self.send(**kw)['state'], 'text_rejected', kw)
+        self.assertEqual(self.r.calls, [])
+
+    def test_label_fields_are_written_out_by_the_pi(self):
+        self.t.on_text({'label_type': 'filament', 'data': {'filament_type': 'PLA 1.75mm', 'opened': '2026-12-11'},
+                        'format': 'adress', 'copies': 1, 'req': 'r1'})
+        self.assertEqual(self.sent[-1][1]['state'], 'text_queued')
+        self.assertEqual(self.r.calls[-1][0], 'PLA 1.75mm\nGeöffnet am: 11.12.2026')
+
+    def test_label_wording(self):
+        today = datetime(2026, 12, 11)
+        self.assertEqual(label_text('freetext', {'text': ' Hallo\nWelt '}), 'Hallo\nWelt')
+        self.assertEqual(label_text('landscape', {'lines': ['A', 'B']}), 'A\nB')
+        self.assertEqual(label_text('3d_print', {'member': 'Kim', 'pickup_date': '2026-12-18'}),
+                         '3D Print Pickup\nKim\nAbholung am: 18.12.2026')
+        self.assertEqual(label_text('material_storage', {'member': 'Kim'}, today).split('\n')[:3],
+                         ['Privates Material', 'Kim', 'Wird abgeholt bis zum 01.01.2027'])
+
+    def test_labels_that_cannot_be_plotted(self):
+        for args in (('qrcode', {'content': 'x'}), ('freetext', {}), ('freetext', None), ('freetext', {'text': 5}),
+                     ('landscape', {'lines': []}), ('filament', {}), ('3d_print', {'member': ''})):
+            self.assertIsNone(label_text(*args), args)
 
     # ── rejected ─────────────────────────────────────────────────────────────
     def test_invalid_requests(self):

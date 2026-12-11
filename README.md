@@ -19,6 +19,10 @@ release: the oldest waiting job is shown first, and only one job runs at a time.
 `Waiting`, `Cutting`, `Done` and `Failed` are shared. A device's files are named
 `<job>_<Device>_<name>`, for example `0007_Helocut_logo.svg` or `0008_Axidraw_logo.svg`.
 
+Before **Start**, **Rahmen** moves the head along the outline of the job with the pen or blade up, and for the
+vinyl cutter **Testquadrat 15 mm** cuts a small square to check the knife settings. The label forms of the app
+(all except QR-Code) can also send a label to the pen plotter, in handwriting or ISO 3098 lettering.
+
 ## What is in this repository
 
 This repository holds only what is new or changed. EasyLabelPrinting itself is not modified here.
@@ -29,7 +33,7 @@ This repository holds only what is new or changed. EasyLabelPrinting itself is n
 | `pi/main.py`, `pi/config.py`, `pi/mqtt_client.py` | EasyLabelPrinting's Pi files with the plotters wired in. They are based on `EasyLabelPrinting_Make` at commit `18551b8` |
 | `axidraw/plot_svg.py` | Checks, rewrites and plots one SVG on the AxiDraw, then releases the motors. Runs on the Pi in its own virtual environment |
 | `axidraw/watch_dropfolder.py`, `DropHere/` | The test setup from before the integration: a watcher on a PC that sends files to the Pi, without QR release. Not used by the service |
-| `docs/app.js`, `docs/sw.js` | The web app with the plotter page (Start and Cancel, worded for either plotter). The app is served from the `EasyLabelPrinting` repository's GitHub Pages, where these two files are also published |
+| `docs/app.js`, `docs/style.css`, `docs/sw.js` | The web app with the label forms and the plotter page. The app is served from the `EasyLabelPrinting` repository's GitHub Pages, where these files are also published |
 | `wiki/` | Wiki texts (German, MediaWiki markup): `Pen_plotter.wiki.txt` and `Schneideplotter_Helo_HSP-1360.wiki.txt` |
 | `pi/requirements-plotter.txt` | Extra Python packages for the service (`python3-svgelements`, `python3-serial` from apt on the Pi) |
 
@@ -47,9 +51,9 @@ This repository holds only what is new or changed. EasyLabelPrinting itself is n
 
    ```
    python3 -m venv ~/axidraw-venv
-   ~/axidraw-venv/bin/pip install svgelements https://cdn.evilmadscientist.com/dl/ad/public/AxiDraw_API.zip
+   ~/axidraw-venv/bin/pip install svgelements hershey-fonts https://cdn.evilmadscientist.com/dl/ad/public/AxiDraw_API.zip
    sudo apt install libxslt1.1
-   mkdir -p ~/axidraw && cp axidraw/plot_svg.py ~/axidraw/
+   mkdir -p ~/axidraw && cp -r axidraw/plot_svg.py axidraw/handwriting.py axidraw/fonts ~/axidraw/
    ```
 
    The user `pi` must be in the group `dialout` (it is by default). Check the connection with
@@ -68,7 +72,7 @@ If a plotter does not start, check the Pi's power supply first. Undervoltage mak
 From the `pi` folder:
 
 ```
-python -m unittest plotter.test_svg_to_hpgl plotter.test_jobqueue plotter.test_screens plotter.test_controller plotter.test_group plotter.test_axidraw_out
+python -m unittest plotter.test_svg_to_hpgl plotter.test_jobqueue plotter.test_screens plotter.test_controller plotter.test_group plotter.test_axidraw_out plotter.test_textjobs plotter.test_headmoves
 ```
 
 ## Status

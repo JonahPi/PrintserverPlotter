@@ -4,6 +4,7 @@
 Runs on the Pi inside the venv that has pyaxidraw and svgelements.
 
     plot_svg.py FILE.svg [--preview] [--keep-normalised OUT.svg]
+    plot_svg.py FILE.svg --frame        # trace the outline of the drawing's field with the pen UP
 
 Exit codes: 0 plotted, 2 rejected (reason on stdout), 3 plotter error.
 
@@ -14,7 +15,9 @@ top-left corner to the page origin (= the home corner, so the drawing starts
 where the pen is parked) and make the page a few mm larger than the drawing.
 """
 import argparse
+import os
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 from svgelements import SVG, Matrix, Shape, Path, Text, Image, Angle, Point
@@ -28,6 +31,7 @@ PAGE_MARGIN_MM = 5.0
 # The machine is set up so that a plot comes out turned 90 deg counter-clockwise on
 # the paper; pre-rotate every drawing clockwise by this angle to compensate.
 ROTATE_CW_DEG = 90
+FRAME_INSET_MM = 0.1                       # the frame outline lies this far inside the field
 PX_PER_MM = 96.0 / 25.4          # svgelements resolves everything to 96 px/inch
 
 
@@ -149,6 +153,32 @@ def check(svg_path):
     return (h_mm, w_mm) if round(ROTATE_CW_DEG / 90) % 2 == 1 else (w_mm, h_mm)
 
 
+def frame_svg(svg_path):
+    """An SVG with only the outline of the field the pen would use for this file, in the file's own
+    orientation. Run through normalise() it gets exactly the rotation, margin and start point of a real plot.
+    Field: the file's data-pen-frame, else the size of the drawing (its bounding box)."""
+    frame = pen_frame_mm(svg_path)
+    w, h = frame if frame else _screen_size(svg_path)
+    i = FRAME_INSET_MM                           # not exactly on the border: pyaxidraw drops edges that lie on it
+    path = f'M {i} {i} L {w - i:.3f} {i} L {w - i:.3f} {h - i:.3f} L {i} {h - i:.3f} Z'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.3f}mm" height="{h:.3f}mm" '
+            f'viewBox="0 0 {w:.3f} {h:.3f}" data-pen-frame="{w:.3f}x{h:.3f}">\n'
+            f'<path d="{path}" fill="none" stroke="black" stroke-width="0.2"/>\n</svg>\n')
+
+
+def _screen_size(svg_path):
+    _, w_mm, h_mm = normalise(svg_path, 0)       # unrotated: the drawing as seen on screen
+    return w_mm, h_mm
+
+
+def pen_never_down(options):
+    """Make a plot move with the pen up: 'down' is the same height as 'up', and the slow pen-down
+    speed is not used. The servo is never sent to a lower position."""
+    options.pen_pos_down = options.pen_pos_up
+    options.speed_pendown = options.speed_penup
+    options.pen_delay_down = 0
+
+
 def release_motors():
     """Pen up and motors off, so the plotter can be moved to a new starting position.
     Runs even after an error or a stop. A failure here must not hide the plot result."""
@@ -169,12 +199,23 @@ def main():
     ap.add_argument('svg')
     ap.add_argument('--preview', action='store_true', help='simulate only, do not move')
     ap.add_argument('--keep-normalised', metavar='OUT')
+    ap.add_argument('--frame', action='store_true', help='trace the outline of the field with the pen up; nothing is drawn')
     ap.add_argument('--rotate', type=float, default=ROTATE_CW_DEG,
                     help='clockwise rotation in degrees applied before plotting')
     args = ap.parse_args()
 
     try:
-        text, w_mm, h_mm = normalise(args.svg, args.rotate)
+        if args.frame:
+            # never next to the input file: in a job folder it would be taken for another job
+            fd, tmp = tempfile.mkstemp(prefix='frame-', suffix='.svg')      # mkstemp: mode 0600
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(frame_svg(args.svg))
+            try:
+                text, w_mm, h_mm = normalise(tmp, args.rotate)
+            finally:
+                os.remove(tmp)
+        else:
+            text, w_mm, h_mm = normalise(args.svg, args.rotate)
     except Rejected as e:
         print(f'REJECTED: {e}')
         return 2
@@ -185,7 +226,7 @@ def main():
     out = args.keep_normalised or args.svg + '.normalised.svg'
     with open(out, 'w', encoding='utf-8') as f:
         f.write(text)
-    print(f'Drawing {w_mm:.1f} x {h_mm:.1f} mm')
+    print(f'{"Frame" if args.frame else "Drawing"} {w_mm:.1f} x {h_mm:.1f} mm')
 
     from pyaxidraw import axidraw
     ad = axidraw.AxiDraw()
@@ -193,6 +234,8 @@ def main():
     ad.options.model = 1                          # AxiDraw V3
     ad.options.report_time = True
     ad.options.preview = args.preview
+    if args.frame:
+        pen_never_down(ad.options)
     try:
         ad.plot_run()
         code = ad.errors.code

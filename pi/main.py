@@ -160,7 +160,9 @@ def main():
                                        stable_seconds=config.PLOTTER_FILE_STABLE_SECONDS,
                                        keep_days=config.PLOTTER_KEEP_DAYS,
                                        device='Helocut', kind='cutter', numbers=numbers,
-                                       drop=config.PLOTTER_DROP_FOLDER))
+                                       drop=config.PLOTTER_DROP_FOLDER,
+                                       test_square_mm=config.PLOTTER_TEST_SQUARE_MM,
+                                       test_gap_mm=config.PLOTTER_TEST_GAP_MM))
                 log.info('Vinyl cutter enabled on %s, jobs in %s', config.PLOTTER_PORT, config.PLOTTER_JOB_ROOT)
             except Exception:
                 log.exception('Vinyl cutter could not start.')
@@ -192,6 +194,7 @@ def main():
                 from plotter.axidraw_out import HandwritingRenderer
                 texts = TextJobs(axi_queue, HandwritingRenderer(config.AXIDRAW_SCRIPT_DIR, config.AXIDRAW_PYTHON),
                                  lambda t, p: mqtt.publish(t, p), formats=config.AXIDRAW_TEXT_FORMATS,
+                                 fonts=config.AXIDRAW_TEXT_FONTS, font_sizes=config.AXIDRAW_TEXT_FONT_SIZES,
                                  max_chars=config.AXIDRAW_TEXT_MAX_CHARS, max_copies=config.AXIDRAW_TEXT_MAX_COPIES,
                                  max_waiting=config.AXIDRAW_TEXT_MAX_WAITING)
                 extra[TOPIC_TEXT] = texts.on_text

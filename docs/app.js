@@ -6,6 +6,7 @@ const TOPIC_RELEASE = 'easylabel/release';
 const TOPIC_STATUS  = 'easylabel/status';
 const TOPIC_PLOT_RELEASE = 'easyplot/release';
 const TOPIC_PLOT_STATUS  = 'easyplot/status';
+const TOPIC_PLOT_TEXT    = 'easyplot/text';
 
 let mqttClient  = null;
 let isConnected = false;
@@ -29,9 +30,9 @@ function landscapeType(count) {
                 id, label: count === 1 ? 'Text' : `Zeile ${i + 1}`, type: 'text',
                 required: true, maxLength: 40,
             })),
-            { id: 'bold_first', label: 'Erste Zeile fett', type: 'checkbox' },
+            { id: 'bold_first', label: 'Erste Zeile fett', type: 'checkbox', printOnly: true },
             {
-                id: 'copies', label: 'Anzahl Kopien', type: 'number',
+                id: 'copies', label: 'Anzahl Kopien', type: 'number', printOnly: true,
                 min: 1, max: 99, defaultValue: '1',
             },
         ],
@@ -46,6 +47,44 @@ function landscapeType(count) {
     };
 }
 
+// ── Pen plotter options ───────────────────────────────────────────────────────
+// Shown on every label page except QR-Code when «Stiftplotter» is chosen.
+
+const PLOT_FIELDS = [
+    {
+        id: 'plot_format', label: 'Papierformat', type: 'select',
+        options: [
+            { value: 'adress',    label: 'Adressetikett 74 × 52 mm' },
+            { value: 'halbe',     label: 'Halbe Postkarte 148 × 52 mm' },
+            { value: 'postkarte', label: 'Postkarte 148 × 105 mm' },
+        ],
+        defaultValue: 'adress',
+    },
+    {
+        id: 'plot_font', label: 'Schrift', type: 'select',
+        options: [
+            { value: 'hand', label: 'Handschrift' },
+            { value: 'norm', label: 'Normschrift (ISO 3098)' },
+        ],
+        defaultValue: 'hand',
+    },
+    {
+        id: 'plot_fontsize', label: 'Schriftgrösse', type: 'select',
+        options: [
+            { value: 'var', label: 'var (so gross wie möglich)' },
+            { value: '3',   label: '3 mm' },
+            { value: '4',   label: '4 mm' },
+            { value: '5',   label: '5 mm' },
+            { value: '6',   label: '6 mm' },
+        ],
+        defaultValue: 'var',
+    },
+    {
+        id: 'plot_copies', label: 'Anzahl Kopien', type: 'number',
+        required: true, min: 1, max: 20, defaultValue: '1',
+    },
+];
+
 // ── Label type configuration ──────────────────────────────────────────────────
 
 const LABEL_TYPES = {
@@ -57,11 +96,11 @@ const LABEL_TYPES = {
                 required: true, maxLength: 500,
             },
             {
-                id: 'bold_first', label: 'Erste Zeile fett', type: 'checkbox', checked: true,
+                id: 'bold_first', label: 'Erste Zeile fett', type: 'checkbox', checked: true, printOnly: true,
                 hint: 'Die erste Zeile wird als Titel gedruckt (größer und fett).',
             },
             {
-                id: 'copies', label: 'Anzahl Kopien', type: 'number',
+                id: 'copies', label: 'Anzahl Kopien', type: 'number', printOnly: true,
                 min: 1, max: 99, defaultValue: '1',
             },
         ],
@@ -77,6 +116,7 @@ const LABEL_TYPES = {
 
     qrcode: {
         title: 'QR-Code',
+        printerOnly: true,      // a QR code cannot be plotted
         fields: [
             {
                 id: 'content', label: 'Inhalt / URL', type: 'text',
@@ -106,7 +146,7 @@ const LABEL_TYPES = {
                 id: 'member', label: 'Mitglied', type: 'text', required: true,
             },
             {
-                id: 'pieces', label: 'Anzahl Stücke', type: 'number',
+                id: 'pieces', label: 'Anzahl Stücke', type: 'number', printOnly: true,
                 min: 1, max: 99, defaultValue: '1',
                 hint: 'Es wird für jedes Stück ein eigenes Label gedruckt. Abholdatum wird automatisch auf 3 Wochen ab heute gesetzt.',
             },
@@ -286,7 +326,13 @@ function renderField(f) {
         </div>`;
     }
 
-    if (f.type === 'textarea') {
+    if (f.type === 'select') {
+        const opts = f.options.map(o =>
+            `<option value="${escAttr(o.value)}" ${o.value === val ? 'selected' : ''}>${escHTML(o.label)}</option>`
+        ).join('');
+        input = `<select id="${f.id}" name="${f.id}">${opts}</select>`;
+
+    } else if (f.type === 'textarea') {
         input = `<textarea id="${f.id}" name="${f.id}"
             ${f.required  ? 'required'               : ''}
             ${f.maxLength ? `maxlength="${f.maxLength}"` : ''}
@@ -348,39 +394,76 @@ function showLabelPage(type) {
     setPageTitle(cfg.title);
     showBack(true);
 
-    const fields = cfg.fields.map(renderField).join('');
+    const canPlot = !cfg.printerOnly;
+    // the last font and font size are remembered on this device (not sensitive)
+    const plotFields = PLOT_FIELDS.map((f) => {
+        const last = localStorage.getItem(f.id);
+        return f.options && f.options.some((o) => o.value === last) ? { ...f, defaultValue: last } : f;
+    });
+    const fields = cfg.fields
+        .map((f) => f.printOnly ? `<div class="only-print">${renderField(f)}</div>` : renderField(f))
+        .join('');
     const printerOffline = _printerOnline === false;
     setApp(`
-        <div id="printer-warning" class="printer-warning" style="${printerOffline ? '' : 'display:none'}">
-            &#9888; Drucker nicht erreichbar — Label wird trotzdem vorbereitet.
+        <div class="only-print">
+            <div id="printer-warning" class="printer-warning" style="${printerOffline ? '' : 'display:none'}">
+                &#9888; Drucker nicht erreichbar — Label wird trotzdem vorbereitet.
+            </div>
         </div>
         <div class="card">
+            ${canPlot ? `<div class="target-switch" role="group" aria-label="Ausgabe">
+                <button type="button" data-target="print" class="active" aria-pressed="true">Etikettendrucker</button>
+                <button type="button" data-target="plot" aria-pressed="false">Stiftplotter</button>
+            </div>` : ''}
             <form id="label-form" novalidate>
                 ${fields}
+                ${canPlot ? `<div class="only-plot hidden">${plotFields.map(renderField).join('')}</div>` : ''}
                 <button type="submit" class="btn-primary" id="prepare-btn">Vorbereiten</button>
             </form>
             <div id="feedback" class="feedback"></div>
         </div>
     `);
 
+    let target = 'print';
+    const btn = document.getElementById('prepare-btn');
+    const buttonLabel = () => target === 'plot' ? 'Zum Plotter senden' : 'Vorbereiten';
+    document.querySelectorAll('.target-switch button').forEach((b) => b.addEventListener('click', () => {
+        target = b.dataset.target;
+        document.querySelectorAll('.target-switch button').forEach((other) => {
+            other.classList.toggle('active', other === b);
+            other.setAttribute('aria-pressed', other === b);
+        });
+        document.querySelectorAll('.only-print').forEach((el) => el.classList.toggle('hidden', target !== 'print'));
+        document.querySelectorAll('.only-plot').forEach((el) => el.classList.toggle('hidden', target !== 'plot'));
+        document.getElementById('feedback').className = 'feedback';
+        btn.textContent = buttonLabel();
+    }));
+
     document.getElementById('label-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const btn = document.getElementById('prepare-btn');
+        const toPlotter = target === 'plot';
+        const all  = canPlot ? [...cfg.fields, ...PLOT_FIELDS] : cfg.fields;
+        const used = toPlotter ? all.filter((f) => !f.printOnly) : cfg.fields;
 
         // Collect values
         const formData = {};
-        for (const f of cfg.fields) {
+        for (const f of all) {
             const el = document.getElementById(f.id);
             formData[f.id] = f.type === 'checkbox' ? el.checked : el.value;
         }
 
         // Validate required fields
-        for (const f of cfg.fields) {
+        for (const f of used) {
             if (f.required && !formData[f.id].trim()) {
                 showFeedback(`Bitte "${f.label}" ausfüllen.`, false);
                 document.getElementById(f.id).focus();
                 return;
             }
+        }
+        const copies = parseInt(formData.plot_copies, 10);
+        if (toPlotter && !(copies >= 1 && copies <= 20)) {
+            showFeedback('Kopien: Zahl von 1 bis 20.', false);
+            return;
         }
 
         btn.disabled = true;
@@ -392,14 +475,44 @@ function showLabelPage(type) {
                 await waitForConnect();
             }
             const payload = cfg.buildPayload(formData);
-            await mqttPublish(TOPIC_DATA, payload);
-            showScannerPage();
+            if (toPlotter) {
+                await sendToPlotter(payload, formData, copies);
+            } else {
+                await mqttPublish(TOPIC_DATA, payload);
+                showScannerPage();
+            }
         } catch (err) {
             showFeedback('Fehler: ' + err.message, false);
             btn.disabled = false;
-            btn.textContent = 'Vorbereiten';
+            btn.textContent = buttonLabel();
         }
     });
+}
+
+// The Pi renders the text and queues one job per copy. Each one is then released like any other
+// plotter job: QR code on the display, «Rahmen» to check the place, «Start».
+async function sendToPlotter(payload, formData, copies) {
+    localStorage.setItem('plot_font', formData.plot_font);
+    localStorage.setItem('plot_fontsize', formData.plot_fontsize);
+    const reply = await plotRequest(TOPIC_PLOT_TEXT, {
+        ...payload,
+        format: formData.plot_format,
+        copies,
+        font: formData.plot_font,
+        fontsize: formData.plot_fontsize === 'var' ? 'var' : parseInt(formData.plot_fontsize, 10),
+    }, 100000);                                   // rendering takes a while on the Pi 2
+    if (reply.state !== 'text_queued') {
+        throw new Error(reply.reason === 'busy'
+            ? 'Gerade wird ein anderer Text vorbereitet. Bitte kurz warten.'
+            : reply.reason || 'Abgelehnt.');
+    }
+    const jobs = reply.jobs.map((j) => '#' + String(j).padStart(4, '0')).join(', ');
+    setPageTitle('Stiftplotter');
+    plotCard('&#10003;', 'In der Warteschlange', `Auftrag ${jobs}<br><br>
+        Papier einlegen und den Stift von Hand auf die linke obere Ecke des Feldes stellen.
+        Dann den QR-Code auf dem Display scannen.${copies > 1 ? ' Jede Kopie hat ihren eigenen QR-Code.' : ''}`,
+        '<button type="button" class="btn-primary" id="plot-scan" style="margin-top:24px">QR-Code scannen</button>');
+    document.getElementById('plot-scan').addEventListener('click', showScannerPage);
 }
 
 async function showReleasePage(key) {
@@ -439,14 +552,14 @@ async function showReleasePage(key) {
 // Opening the link never starts the blade: the user must tap "Start".
 // The page shows a result only after the Pi has answered with the same request id.
 
-const _plotWaiters = new Map();   // req -> resolve(state)
+const _plotWaiters = new Map();   // req -> function(payload)
 let   _plotJobWatch = null;       // { job, onResult }
 
 function onPlotStatus(message) {
     let p;
     try { p = JSON.parse(message.toString()); } catch (_) { return; }
     if (p.req && _plotWaiters.has(p.req)) {
-        _plotWaiters.get(p.req)(p.state);
+        _plotWaiters.get(p.req)(p);
     } else if (!p.req && _plotJobWatch && p.job === _plotJobWatch.job) {
         _plotJobWatch.onResult(p.state);
     }
@@ -458,7 +571,9 @@ function plotSubscribe() {
     });
 }
 
-async function plotAction(job, key, action) {
+// Publish with a new request id and resolve with the Pi's answer. If the first answer is `framing` or
+// `testing`, `onMoving` is called and the promise waits (without a time limit) for the second one.
+async function plotRequest(topic, payload, timeoutMs = 10000, onMoving = () => {}) {
     if (!isConnected) await waitForConnect();
     await plotSubscribe();   // be subscribed before sending, or the reply could be missed
     const req = Math.random().toString(36).slice(2, 12);
@@ -466,10 +581,15 @@ async function plotAction(job, key, action) {
         const timer = setTimeout(() => {
             _plotWaiters.delete(req);
             reject(new Error('Keine Antwort vom Plotter. Bitte erneut versuchen.'));
-        }, 10000);
-        _plotWaiters.set(req, (state) => { clearTimeout(timer); _plotWaiters.delete(req); resolve(state); });
+        }, timeoutMs);
+        _plotWaiters.set(req, (p) => {
+            clearTimeout(timer);
+            if (p.state === 'framing' || p.state === 'testing') { onMoving(p.state); return; }
+            _plotWaiters.delete(req);
+            resolve(p);
+        });
     });
-    await mqttPublish(TOPIC_PLOT_RELEASE, { job, key, action, req });
+    await mqttPublish(topic, { ...payload, req });
     return reply;
 }
 
@@ -493,42 +613,90 @@ function showPlotterPage(job, key, dev = '') {
         <div class="card release-card">
             <div class="release-title">${pen ? 'Penplotter Auftrag' : 'Schneidauftrag'} #${n}</div>
             <div class="release-sub">${pen
-                ? 'Papier und Stift eingelegt, Stift in der Ausgangsposition?<br>Der Plotter f&auml;hrt sofort los.'
-                : 'Material eingelegt und Startpunkt gesetzt?<br>Das Messer f&auml;hrt los, sobald der Plotter auf ONLINE steht.'}</div>
-            <button type="button" class="btn-primary" id="plot-start" style="margin-top:24px">Start</button>
-            <button type="button" class="btn-primary" id="plot-cancel"
-                    style="margin-top:12px;background:#757575">Abbrechen</button>
+                ? 'Papier und Stift eingelegt, Stift in der Ausgangsposition?<br>Bei Text: auf der linken oberen Ecke des Feldes.<br>«Rahmen» zeigt die Lage, ohne zu zeichnen.'
+                : 'Material eingelegt und Startpunkt gesetzt?<br>«Testquadrat» prüft die Messereinstellung, «Rahmen» zeigt die Lage ohne zu schneiden.<br>Das Messer fährt, sobald der Plotter auf ONLINE steht.'}</div>
+            <div id="plot-note" class="feedback"></div>
+            <button type="button" class="btn-primary plot-choice" id="plot-start" style="margin-top:24px">Start</button>
+            <button type="button" class="btn-secondary plot-choice" id="plot-frame">Rahmen</button>
+            ${pen ? '' : '<button type="button" class="btn-secondary plot-choice" id="plot-test">Testquadrat 15 mm</button>'}
+            <button type="button" class="btn-secondary" id="plot-cancel">Abbrechen</button>
         </div>
     `);
+
+    const cancelBtn = document.getElementById('plot-cancel');
+    const note = (text, ok) => {
+        const el = document.getElementById('plot-note');
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'feedback' + (text ? (ok ? ' success' : ' error') : '');
+    };
+    let moving = false;                      // the head moves for «Rahmen» or «Testquadrat»
+    const setBusy = (busy, whileMoving = false) => {
+        moving = whileMoving;
+        document.querySelectorAll('.plot-choice').forEach((b) => { b.disabled = busy; });
+        cancelBtn.disabled = busy && !whileMoving;
+        cancelBtn.textContent = whileMoving ? 'Anhalten' : 'Abbrechen';
+    };
+    const invalidKey = () => plotCard('&#10007;', 'QR-Code ung&uuml;ltig oder abgelaufen',
+        'Bitte den aktuellen QR-Code auf dem Plotter-Display scannen.',
+        '<button type="button" class="btn-primary" id="plot-scan" style="margin-top:24px">QR-Code scannen</button>');
+    const offerScan = () => {
+        const b = document.getElementById('plot-scan');
+        if (b) b.addEventListener('click', showScannerPage);
+    };
+
     const run = async (action) => {
-        document.getElementById('plot-start').disabled = true;
-        document.getElementById('plot-cancel').disabled = true;
-        plotCard('<div class="spinner"></div>', 'Wird gesendet…', 'Bitte warten');
+        if (action === 'cancel' && moving) {  // stops the head only; the job stays waiting
+            cancelBtn.disabled = true;
+            plotRequest(TOPIC_PLOT_RELEASE, { job, key, action }).catch((err) => note(err.message, false));
+            return;
+        }
+        setBusy(true);
+        note('', true);
         try {
-            const state = await plotAction(job, key, action);
+            const { state } = await plotRequest(TOPIC_PLOT_RELEASE, { job, key, action }, 10000, (s) => {
+                setBusy(true, true);
+                note(s === 'framing'
+                    ? `Rahmen wird gefahren — ${pen ? 'der Stift' : 'das Messer'} bleibt oben…`
+                    : 'Testquadrat wird geschnitten…', true);
+            });
             if (state === 'released') {
+                const again = pen ? '<button type="button" class="btn-primary" id="plot-scan" style="margin-top:24px">N&auml;chsten QR-Code scannen</button>' : '';
                 plotCard('&#10003;', 'Gestartet', pen ? 'Der Plotter zeichnet jetzt.' : 'Bitte den Plotter auf ONLINE stellen, falls noch nicht geschehen.');
                 _plotJobWatch = { job, onResult: (s) => {
-                    if (s === 'done')        plotCard('&#10003;', 'Fertig', pen ? 'Die Zeichnung ist fertig.' : 'Der Schnitt wurde gesendet.');
+                    if (s === 'done')        { plotCard('&#10003;', 'Fertig', pen ? 'Die Zeichnung ist fertig.' : 'Der Schnitt wurde gesendet.', again); offerScan(); }
                     else if (s === 'failed') plotCard('&#10007;', pen ? 'Nicht gezeichnet' : 'Nicht geschnitten', 'Siehe Anzeige am Plotter.');
                 } };
-            } else if (state === 'cancelled') {
+                return;
+            }
+            if (state === 'cancelled') {
                 plotCard('&#10003;', 'Abgebrochen', 'Der Auftrag wurde verworfen.');
+                return;
+            }
+            if (state === 'rejected') { invalidKey(); offerScan(); return; }
+            setBusy(false);
+            if (state === 'framed') {
+                note('Rahmen gefahren. Passt die Lage? Dann Start.', true);
+            } else if (state === 'tested') {
+                note('Testquadrat gesendet. Lässt es sich sauber abziehen, ohne das Trägerpapier zu durchschneiden? '
+                   + 'Sonst Messer oder Druck anpassen und nochmals testen (das neue Quadrat liegt daneben). '
+                   + 'Startpunkt so lassen: der Auftrag beginnt automatisch 20 mm weiter.', true);
+            } else if (state === 'stopped') {
+                note('Angehalten. Der Auftrag wartet noch.', false);
             } else if (state === 'busy') {
-                plotCard('&#9203;', 'Ein Plotter ist gerade in Betrieb',
-                    'Bitte warten, bis der laufende Auftrag fertig ist, und dann erneut auf Start tippen.',
-                    '<button type="button" class="btn-primary" id="plot-retry" style="margin-top:24px">Zur&uuml;ck</button>');
-                document.getElementById('plot-retry').addEventListener('click', () => showPlotterPage(job, key, dev));
+                note('Ein Plotter ist gerade in Betrieb. Bitte warten und nochmals tippen.', false);
             } else {
-                plotCard('&#10007;', 'QR-Code ung&uuml;ltig oder abgelaufen',
-                    'Bitte den aktuellen QR-Code auf dem Plotter-Display scannen.');
+                note('Das hat nicht geklappt. Bitte den Plotter prüfen und nochmals versuchen.', false);
             }
         } catch (err) {
-            plotCard('&#10007;', 'Fehler', escHTML(err.message));
+            setBusy(false);
+            note(err.message, false);
         }
     };
     document.getElementById('plot-start').addEventListener('click', () => run('start'));
-    document.getElementById('plot-cancel').addEventListener('click', () => run('cancel'));
+    document.getElementById('plot-frame').addEventListener('click', () => run('frame'));
+    if (!pen) document.getElementById('plot-test').addEventListener('click', () => run('testsquare'));
+    cancelBtn.addEventListener('click', () => run('cancel'));
 }
 
 // ── Camera scanner ────────────────────────────────────────────────────────────

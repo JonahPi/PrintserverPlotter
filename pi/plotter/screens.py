@@ -114,6 +114,17 @@ def make_offline(job, filename):
     return img
 
 
+def make_moving(job, action):
+    """The head moves for a job that is still waiting: frame preview or test square."""
+    img, d = _new()
+    _title(d, 'Frame' if action == 'frame' else 'Test square')
+    _center(d, 50, f'Job #{job:04d}', _font(16, True))
+    _center(d, 84, 'Blade/pen up' if action == 'frame' else 'Knife test', _font(20, True))
+    _center(d, 132, 'Cutter not moving?', _font(12))
+    _center(d, 148, 'Set it to ONLINE', _font(12))
+    return img
+
+
 def make_cutting(job, filename, progress, title='Cutting'):
     img, d = _new()
     _title(d, title)

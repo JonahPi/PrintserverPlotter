@@ -145,8 +145,39 @@ def _overlap(pts, dist):
     return out
 
 
-def convert(svg_path, s: Settings = Settings()):
-    """Return (hpgl_string, (width_mm, height_mm)). Raises ConversionError."""
+def _to_hpgl(moves, s):
+    """HPGL program from (pen, [(knife_mm, roll_mm), ...]) moves, pen 'PU' or 'PD'.
+
+    No trailing SP0: on the HSP-1360 it seems to leave the plotter ignoring axis moves for the next
+    job (only the knife moves) until it is power-cycled. The manual test square, which ended with
+    PU0,0 only, could be repeated without a restart."""
+    u = s.units_per_mm
+    cmds = ['IN', 'SP1']
+    cmds += [pen + ','.join(f'{round(x*u)},{round(y*u)}' for x, y in pts) for pen, pts in moves]
+    return ';'.join(cmds + ['PU0,0']) + ';'
+
+
+def test_square(size_mm, knife_offset_mm, s: Settings = Settings()):
+    """A closed square to check the knife settings, `knife_offset_mm` along the knife from the start
+    point, so that repeated tests lie side by side."""
+    x0, x1 = knife_offset_mm * s.knife_scale, (knife_offset_mm + size_mm) * s.knife_scale
+    y1 = size_mm * s.roll_scale
+    if x1 > s.max_height_mm:
+        raise ConversionError('No room for another test square; set a new starting point')
+    pts = _overlap([(x0, 0.0), (x1, 0.0), (x1, y1), (x0, y1)], s.overlap_mm)
+    return _to_hpgl([('PU', pts[:1]), ('PD', pts[1:])], s)
+
+
+def frame(width_mm, height_mm, s: Settings = Settings(), roll_offset_mm=0.0):
+    """Outline of a drawing of this size (as returned by convert) with the blade UP: no PD at all."""
+    r0 = roll_offset_mm * s.roll_scale
+    corners = [(0.0, r0), (height_mm, r0), (height_mm, r0 + width_mm), (0.0, r0 + width_mm), (0.0, r0)]
+    return _to_hpgl([('PU', [c]) for c in corners], s)
+
+
+def convert(svg_path, s: Settings = Settings(), roll_offset_mm=0.0):
+    """Return (hpgl_string, (width_mm, height_mm)). Raises ConversionError.
+    `roll_offset_mm` starts the drawing that much further along the roll (after a test square)."""
     try:
         root = ET.parse(svg_path).getroot()
     except ET.ParseError:
@@ -194,10 +225,9 @@ def convert(svg_path, s: Settings = Settings()):
     def tf(p):  # F6: drawing starts at the set start point, no margin. Returns HPGL (X knife, Y roll)
         knife = (p[1] - miny) if not s.flip_knife else (maxy - p[1])
         roll = (p[0] - minx) if not s.flip_roll else (maxx - p[0])
-        return (knife * s.knife_scale, roll * s.roll_scale)
+        return (knife * s.knife_scale, (roll + roll_offset_mm) * s.roll_scale)
 
-    cmds = ['IN', 'SP1']
-    u = s.units_per_mm
+    moves = []
     for i in _order_inner_first(subs):
         pts, closed = subs[i]
         pts = [tf(p) for p in pts]
@@ -205,11 +235,5 @@ def convert(svg_path, s: Settings = Settings()):
             if pts[0] == pts[-1]:
                 pts = pts[:-1]
             pts = _overlap(pts, s.overlap_mm)
-        first = pts[0]
-        cmds.append(f'PU{round(first[0]*u)},{round(first[1]*u)}')
-        cmds.append('PD' + ','.join(f'{round(x*u)},{round(y*u)}' for x, y in pts[1:]))
-    # No trailing SP0: on the HSP-1360 it seems to leave the plotter ignoring axis moves for the
-    # next job (only the knife moves) until it is power-cycled. The manual test square, which
-    # ended with PU0,0 only, could be repeated without a restart.
-    cmds += ['PU0,0']
-    return ';'.join(cmds) + ';', (width, height)
+        moves += [('PU', pts[:1]), ('PD', pts[1:])]
+    return _to_hpgl(moves, s), (width, height)

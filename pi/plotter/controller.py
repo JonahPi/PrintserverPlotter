@@ -1,13 +1,19 @@
 """Release logic and display state for the plotter (FSD F9, F10, F14, F15).
 
 MQTT protocol (no file names or drawings ever go over the broker):
-  easyplot/release  PWA -> Pi   {"job": 7, "key": "...", "action": "start"|"cancel", "req": "<id>"}
+  easyplot/release  PWA -> Pi   {"job": 7, "key": "...", "action": "start"|"cancel"|"frame"|"testsquare",
+                                 "req": "<id>"}
   easyplot/status   Pi -> PWA   {"job": 7, "req": "<id>", "state": "released"|"cancelled"|"rejected"|"busy"}
+                    frame:      "framing", later "framed" | "stopped" | "failed", same req
+                    testsquare: "testing", later "tested" | "stopped" | "failed", same req
+                    "frame" and "testsquare" leave the job waiting and the key valid. "cancel" while
+                    the head moves for them stops only that ("stopping"); the job stays.
                                 {"job": 7, "state": "done"|"failed"|"cancelled"}   (no req)
 The app shows a confirmation only after it sees the reply with its own req.
 """
 import logging
 import secrets
+import threading
 import time
 
 from . import screens
@@ -15,6 +21,7 @@ from . import screens
 log = logging.getLogger(__name__)
 TOPIC_RELEASE = 'easyplot/release'
 TOPIC_STATUS = 'easyplot/status'
+ACTIONS = ('start', 'cancel', 'frame', 'testsquare')
 OFFLINE_AFTER_S = 6      # released, but nothing accepted by the plotter for this long
 ERROR_SHOWN_S = 30
 
@@ -32,8 +39,9 @@ class PlotController:
         self._key, self._key_job, self._key_time = secrets.token_hex(6), job, self.clock()
 
     def _key_valid(self, job, key):
+        moving = self.q.aux is not None and self.q.aux[0] == job   # a stop must work however long it takes
         return (self._key is not None and job == self._key_job
-                and self.clock() - self._key_time <= self.key_ttl
+                and (moving or self.clock() - self._key_time <= self.key_ttl)
                 and isinstance(key, str) and secrets.compare_digest(self._key, key))
 
     def _burn_key(self):
@@ -42,7 +50,7 @@ class PlotController:
     # ── MQTT in ───────────────────────────────────────────────────────────────
     def on_release(self, payload):
         job, key, action, req = (payload.get(k) for k in ('job', 'key', 'action', 'req'))
-        if not (isinstance(job, int) and not isinstance(job, bool) and action in ('start', 'cancel')
+        if not (isinstance(job, int) and not isinstance(job, bool) and action in ACTIONS
                 and isinstance(req, str) and len(req) <= 64):
             log.warning('Malformed easyplot/release ignored')
             return
@@ -51,14 +59,35 @@ class PlotController:
             log.warning('easyplot release rejected (job %s)', job)
             return reply('rejected')
         if action == 'cancel':
+            if self.q.aux is not None:                 # stop the frame or test square, keep the job
+                self.q.stop_aux()
+                return reply('stopping')
             ok = self.q.cancel(job)
             self._burn_key()
             return reply('cancelled' if ok else 'rejected')
-        if self.q.cutting_job is not None:
+        if self.q.cutting_job is not None or self.q.aux is not None:
             return reply('busy')                       # key stays valid
+        if action != 'start':
+            return self._move_head(job, action, reply)
         ok = self.q.release(job)
         self._burn_key()                               # single use
         reply('released' if ok else 'rejected')
+
+    def _move_head(self, job, action, reply):
+        """Frame or test square. The key stays valid and its 5 minutes start again afterwards."""
+        run, begun, ended = ((self.q.run_frame, 'framing', 'framed') if action == 'frame'
+                             else (self.q.run_test_square, 'testing', 'tested'))
+        replied = threading.Event()                    # "framed" must never overtake "framing"
+
+        def done(state):
+            replied.wait(5)
+            if self._key_job == job:
+                self._key_time = self.clock()
+            reply(ended if state == 'ok' else state)
+
+        self._key_time = self.clock()
+        reply(begun if run(job, done) else 'rejected')
+        replied.set()
 
     def on_result(self, job, state):
         self.publish(TOPIC_STATUS, {'job': job, 'state': state})
@@ -69,6 +98,9 @@ class PlotController:
         is not needed (caller decides); the signature changes only when the picture does."""
         now = self.clock()
         q = self.q
+        aux = q.aux
+        if aux is not None:
+            return ('aux', *aux), screens.make_moving(*aux)
         if q.cutting_job is not None:
             job = q.cutting_job
             if self._cut_started is None:

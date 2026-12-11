@@ -96,6 +96,7 @@ Das Display am Plotter zeigt den nächsten wartenden Auftrag: Nummer, Dateiname,
 
 # Prüfe Nummer, Dateiname und Grösse auf dem Display.
 # Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Schneidauftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
+# Prüfe zuerst die Messereinstellung mit '''Testquadrat 15 mm''' (siehe unten) und bei Bedarf die Lage mit '''Rahmen'''.
 # Tippe auf '''Start'''. Mit ''Abbrechen'' verwirfst du den Auftrag.
 # Die Seite meldet ''Gestartet''. Stelle jetzt den Plotter auf '''ONLINE''' (Offline-Modus ausschalten). Der Schnitt beginnt.
 # Nach dem Schnitt meldet die Seite ''Fertig''.
@@ -107,6 +108,14 @@ Wichtig:
 * Das Display zeigt in eckigen Klammern, für welchen Plotter der Auftrag ist: ''[Helocut]''.
 * Der Plotter ist noch nicht online? Das ist kein Problem: Der Auftrag wird festgehalten und beginnt, sobald du den Plotter auf ONLINE stellst. Das Display zeigt dann „Set plotter to online“.
 * Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
+
+=== Testquadrat und Rahmen ===
+Beide Knöpfe stehen auf der Seite, die der QR-Code öffnet. Der Auftrag bleibt dabei wartend. Der Plotter muss dafür '''ONLINE''' sein.
+
+* '''Testquadrat 15 mm''' schneidet am Startpunkt ein kleines Quadrat. Es soll sich sauber abziehen lassen, ohne dass das Trägerpapier durchgeschnitten ist. Wenn nicht: Andruck oder Messer anpassen und nochmals testen. Das nächste Quadrat wird daneben geschnitten.
+* Den '''Startpunkt nicht verstellen''': Dein Auftrag beginnt nach einem Testquadrat automatisch 20 mm weiter in Rollenrichtung.
+* '''Rahmen''' fährt den Umriss deines Auftrags mit angehobenem Messer ab. So siehst du, ob die Folie reicht.
+* '''Anhalten''' bricht nur Testquadrat oder Rahmen ab.
 
 == 5. Während des Schnitts ==
 Das Display zeigt den Dateinamen und den Fortschritt.
@@ -178,7 +187,7 @@ Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. We
 
 == Hinweise für Betreuer ==
 * Der Schneideplotter und der Penplotter ([[Pen plotter]]) hängen an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus den Ordnern auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display. Es läuft immer nur ein Auftrag, der älteste zuerst.
-* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'' und ''Abbrechen'' hat.
+* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'', ''Rahmen'', ''Testquadrat'' und ''Abbrechen'' hat.
 * Software, Einstellungen und Beschreibung: https://github.com/JonahPi/PrintserverPlotter
 * Einstellungen (Anschluss, Baudrate, Massstab, maximale Höhe) stehen in <code>pi/config.py</code>.
 * Der Schneidplotter ist über einen USB-Seriell-Wandler (9600 Baud, 8N1, XON/XOFF, HPGL) mit dem Pi verbunden (<code>/dev/ttyUSB0</code>).

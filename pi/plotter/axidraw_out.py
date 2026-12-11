@@ -44,12 +44,13 @@ class HandwritingRenderer:
         self.script = os.path.join(script_dir, 'handwriting.py')
         self.python, self.timeout = python, timeout
 
-    def render(self, text, fmt):
+    def render(self, text, fmt, size='var', font='hand'):
         from . import svg_to_hpgl as conv
         tmp = tempfile.mkdtemp(prefix='handwriting-')
         out = os.path.join(tmp, 'text.svg')
         try:
-            r = subprocess.run([self.python, '-I', self.script, '--format', fmt, '--out', out],
+            r = subprocess.run([self.python, '-I', self.script, '--format', fmt, '--font', font,
+                                '--size', str(size), '--out', out],
                                input=text.encode('utf-8'), capture_output=True, timeout=self.timeout)
             if r.returncode == 2:
                 lines = [ln for ln in r.stdout.decode('utf-8', 'replace').splitlines() if ln.strip()]
@@ -83,18 +84,22 @@ class AxiDrawRunner:
         m = _EST_RE.search(r.stdout + r.stderr)      # pyaxidraw reports on stderr
         return float(m.group(1)) if m else None
 
-    def send(self, path, should_stop=lambda: False, on_progress=lambda f: None) -> bool:
+    def frame(self, path, should_stop=lambda: False) -> bool:
+        """Trace the outline of the field of `path` with the pen up (nothing is drawn). Same result as send()."""
+        return self.send(path, should_stop, extra=('--frame',))
+
+    def send(self, path, should_stop=lambda: False, on_progress=lambda f: None, extra=()) -> bool:
         """Plot `path`. True when finished, False when stopped; raises RuntimeError on failure."""
         tmp = tempfile.mkdtemp(prefix='axidraw-')
         self._tmp_svg = os.path.join(tmp, 'normalised.svg')
         try:
-            return self._send(path, should_stop, on_progress)
+            return self._send(path, should_stop, on_progress, extra)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-    def _send(self, path, should_stop, on_progress):
-        est = self._estimate(path)
-        proc = subprocess.Popen(self._cmd(path), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    def _send(self, path, should_stop, on_progress, extra=()):
+        est = None if extra else self._estimate(path)
+        proc = subprocess.Popen(self._cmd(path, *extra), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self._proc, start, stopped = proc, time.time(), False
         on_progress(0.01)                                   # 0 would look like "waiting" on the display
         while proc.poll() is None:

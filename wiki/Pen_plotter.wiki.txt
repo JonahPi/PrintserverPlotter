@@ -61,6 +61,7 @@ Das Display am Plotter zeigt den nächsten wartenden Auftrag: Nummer, den Plotte
 
 # Prüfe Nummer, Dateiname und Grösse auf dem Display.
 # Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Penplotter Auftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
+# Optional: '''Rahmen''' fährt den Umriss mit angehobenem Stift ab, damit du die Lage auf dem Papier siehst.
 # Tippe auf '''Start'''. Mit ''Abbrechen'' verwirfst du den Auftrag.
 # Die Seite meldet ''Gestartet''. Der Plotter zeichnet sofort.
 # Nach dem Zeichnen meldet die Seite ''Fertig''.
@@ -70,6 +71,17 @@ Wichtig:
 * Der QR-Code gilt '''nur 5 Minuten''' und nur einmal. Ein altes Foto des Codes zeichnet nichts. Nach Ablauf erscheint auf dem Display automatisch ein neuer Code.
 * Wartet noch ein anderer Auftrag oder ist einer der beiden Plotter gerade in Betrieb, erscheint dein QR-Code erst, wenn du an der Reihe bist.
 * Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
+
+== Etiketten und Adressen ohne eigene Datei ==
+Die Web-App des Etikettendruckers kann Etiketten auch vom Penplotter schreiben lassen (alle ausser QR-Code):
+
+# Etikett in der App wählen, ausfüllen und oben auf '''Stiftplotter''' umschalten.
+# Papierformat (Adressetikett 74 × 52 mm, halbe oder ganze Postkarte), Schrift (Handschrift oder Normschrift ISO 3098), Schriftgrösse und Anzahl Kopien wählen.
+# '''Zum Plotter senden''' tippen.
+# Papier einlegen und den Stift auf die '''linke obere Ecke des Feldes''' stellen.
+# QR-Code am Display scannen, bei Bedarf '''Rahmen''', dann '''Start'''. Jede Kopie hat ihren eigenen QR-Code.
+
+Der Text wird nicht gespeichert. Ein Auftrag, den niemand startet, wird nach 6 Stunden gelöscht.
 
 == 5. Während des Zeichnens ==
 Das Display zeigt ''Drawing'', den Dateinamen und den Fortschritt. Der Fortschritt ist eine Schätzung anhand der erwarteten Zeichenzeit.
@@ -141,7 +153,7 @@ Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. We
 
 == Hinweise für Betreuer ==
 * Beide Plotter hängen an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus den Ordnern auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display. Es läuft immer nur ein Auftrag, der älteste zuerst.
-* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'' und ''Abbrechen'' hat.
+* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'', ''Rahmen'' und ''Abbrechen'' hat.
 * Software, Einstellungen und Beschreibung: https://github.com/JonahPi/PrintserverPlotter
 * Der AxiDraw (V3, EiBotBoard) ist direkt per USB am Pi (<code>/dev/ttyACM0</code>). Die Python-Bibliothek <code>pyaxidraw</code> läuft in einer eigenen virtuellen Umgebung (<code>~/axidraw-venv</code>), das Skript <code>~/axidraw/plot_svg.py</code> prüft und zeichnet die Datei. Einstellungen stehen im Abschnitt ''AXIDRAW'' in <code>pi/config.py</code>.
 * Läuft der Plotter nicht an, zuerst die Stromversorgung des Pi prüfen: Bei Unterspannung können USB-Geräte die Verbindung verlieren. Abhilfe: Netzteil mit 5 V / mindestens 2.5 A oder ein aktiver USB-Hub. Danach den Dienst neu starten (<code>sudo systemctl restart easylabel</code>).

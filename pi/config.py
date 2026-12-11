@@ -44,6 +44,8 @@ PLOTTER_FLIP_KNIFE     = True           # set by a test cut with an asymmetric s
 PLOTTER_FLIP_ROLL      = True 
 PLOTTER_OVERLAP_MM     = 1.0
 PLOTTER_BLADE_OFFSET_MM = 0.0           # corner compensation not implemented yet
+PLOTTER_TEST_SQUARE_MM = 15.0           # knife test square, offered in the app before Start
+PLOTTER_TEST_GAP_MM    = 5.0            # between test squares, and between them and the job
 PLOTTER_SCAN_INTERVAL_SECONDS = 2
 PLOTTER_FILE_STABLE_SECONDS   = 3
 PLOTTER_KEEP_DAYS      = 7
@@ -58,6 +60,8 @@ AXIDRAW_PYTHON         = "/home/pi/axidraw-venv/bin/python" # venv with pyaxidra
 # Handwriting text typed in the app (one job per copy; the text is never kept, logged or shown)
 AXIDRAW_TEXT_ENABLED   = True
 AXIDRAW_TEXT_FORMATS   = ("postkarte", "halbe", "adress")   # post card, half, address label (see handwriting.py)
+AXIDRAW_TEXT_FONTS     = ("hand", "norm")  # handwriting, ISO 3098 Normschrift
+AXIDRAW_TEXT_FONT_SIZES = (3, 4, 5, 6)     # capital height in mm; the app also offers "var"
 AXIDRAW_TEXT_MAX_CHARS = 600
 AXIDRAW_TEXT_MAX_COPIES = 20
 AXIDRAW_TEXT_MAX_WAITING = 20      # waiting text jobs in total

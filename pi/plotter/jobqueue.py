@@ -46,7 +46,8 @@ class JobQueue:
     what `port.send(payload, ...)` sends; the default is SVG to HPGL for the vinyl cutter."""
     def __init__(self, root, port, settings=None, stable_seconds=3, keep_days=7,
                  on_change=lambda: None, on_result=lambda job, state: None,
-                 convert=None, device='', kind='cutter', numbers=None, drop=DROP, private_keep_hours=6):
+                 convert=None, device='', kind='cutter', numbers=None, drop=DROP, private_keep_hours=6,
+                 test_square_mm=15.0, test_gap_mm=5.0):
         self.root, self.port = root, port
         self.settings = settings or conv.Settings()
         self.convert = convert or (lambda path: conv.convert(path, self.settings))
@@ -62,6 +63,10 @@ class JobQueue:
         self.progress, self.cutting_job, self.mounted = 0.0, None, True
         self._seen = {}          # path -> (size, mtime, first_stable_time)
         self._dims = {}          # job number -> (w_mm, h_mm)
+        self.test_square_mm, self.test_gap_mm = test_square_mm, test_gap_mm
+        self.test_squares = 0    # cut at the current start point since the last job (cutter only)
+        self.aux = None          # (job, 'frame' | 'testsquare') while the head moves for a waiting job
+        self._aux_stop = False
         for d in (self.drop, WAITING, CUTTING, DONE, FAILED):
             os.makedirs(self._p(d), exist_ok=True)
         self.numbers.seed(max([int(m.group(1)) for d in (WAITING, CUTTING, DONE, FAILED)
@@ -240,18 +245,86 @@ class JobQueue:
         """Start cutting a waiting job in a background thread. One cut at a time (F8)."""
         with self.lock:
             f = self._file_for(job)
-            if not f or self.cutting_job is not None:
+            if not f or self.cutting_job is not None or self.aux is not None:
                 return False
             shutil.move(self._p(WAITING, f), self._p(CUTTING, f))
             self.cutting_job, self.progress = job, 0.0
-        threading.Thread(target=self._cut, args=(f,), daemon=True).start()
+            offset = self._roll_offset()
+            self.test_squares = 0                  # the job after this one starts a new count
+        threading.Thread(target=self._cut, args=(f, offset), daemon=True).start()
         self.on_change()
         return True
 
-    def _cut(self, f):
+    # ── Frame and test square: the head moves, the job stays waiting ─────────
+    def _roll_offset(self):
+        """How far along the roll the next cut starts, so it does not run over test squares."""
+        return self.test_square_mm + self.test_gap_mm if self.test_squares else 0.0
+
+    def run_frame(self, job, done=lambda state: None):
+        """Trace the outline of a waiting job with blade or pen up. False if it cannot start now.
+        `done` is called with 'ok', 'stopped' or 'failed'."""
+        with self.lock:
+            f = self._file_for(job)
+            if not f or self.cutting_job is not None or self.aux is not None:
+                return False
+            path = self._p(WAITING, f)
+            if self.kind == 'cutter':
+                w, h = self._dims.get(job) or self.convert(path)[1]
+                hpgl = conv.frame(w, h, self.settings, self._roll_offset())
+                send = lambda stop: self.port.send(hpgl, should_stop=stop)
+            else:
+                send = lambda stop: self.port.frame(path, should_stop=stop)
+            self._start_aux(job, 'frame', path, send, done)
+        return True
+
+    def run_test_square(self, job, done=lambda state: None):
+        """Cut a small square to check the knife before releasing `job`. Vinyl cutter only."""
+        with self.lock:
+            f = self._file_for(job)
+            if self.kind != 'cutter' or not f or self.cutting_job is not None or self.aux is not None:
+                return False
+            try:
+                hpgl = conv.test_square(self.test_square_mm,
+                                        self.test_squares * (self.test_square_mm + self.test_gap_mm),
+                                        self.settings)
+            except conv.ConversionError as e:
+                log.warning('%s', e)
+                return False
+            self.test_squares += 1                 # counted at once: even a stopped one may leave a mark
+            self._start_aux(job, 'testsquare', self._p(WAITING, f),
+                            lambda stop: self.port.send(hpgl, should_stop=stop), done)
+        return True
+
+    def _start_aux(self, job, action, path, send, done):
+        self.aux, self._aux_stop = (job, action), False
+
+        def work():
+            state = 'failed'
+            try:
+                ok = send(lambda: self._aux_stop or not os.path.exists(path))
+                state = 'ok' if ok else 'stopped'
+            except Exception as e:
+                log.error('%s for job %d failed: %s', action, job, e)
+            finally:
+                with self.lock:
+                    self.aux = None
+                done(state)
+                self.on_change()
+
+        log.info('Job %d: %s', job, action)
+        threading.Thread(target=work, daemon=True).start()
+        self.on_change()
+
+    def stop_aux(self):
+        self._aux_stop = True
+
+    def _cut(self, f, roll_offset=0.0):
         path = self._p(CUTTING, f)
         try:
-            payload, _ = self.convert(path)
+            if roll_offset:
+                payload, _ = conv.convert(path, self.settings, roll_offset_mm=roll_offset)
+            else:
+                payload, _ = self.convert(path)
             ok = self.port.send(payload,
                                 should_stop=lambda: not os.path.exists(path),   # F12
                                 on_progress=self._progress)
