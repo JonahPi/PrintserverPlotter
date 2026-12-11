@@ -257,8 +257,10 @@ class JobQueue:
 
     # ── Frame and test square: the head moves, the job stays waiting ─────────
     def _roll_offset(self):
-        """How far along the roll the next cut starts, so it does not run over test squares."""
-        return self.test_square_mm + self.test_gap_mm if self.test_squares else 0.0
+        """How far along the roll every cut and frame of the vinyl cutter starts: the test square plus a
+        gap. Always the same, so that Rahmen shows where the job will really be cut and no test square
+        is ever run over."""
+        return self.test_square_mm + self.test_gap_mm if self.kind == 'cutter' else 0.0
 
     def run_frame(self, job, done=lambda state: None):
         """Trace the outline of a waiting job with blade or pen up. False if it cannot start now.

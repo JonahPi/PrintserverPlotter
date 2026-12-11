@@ -1,4 +1,4 @@
-const CACHE = 'easylabel-v13';
+const CACHE = 'easylabel-v14';
 
 // Network first, cache as offline fallback, so a new app.js is used right away.
 // (Cache-first kept old versions alive until the app was fully closed.)

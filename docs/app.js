@@ -382,9 +382,21 @@ function showHome() {
     showBack(false);
     const button = (type) =>
         `<a class="label-btn" href="?type=${encodeURIComponent(type)}">${escHTML(LABEL_TYPES[type].title)}</a>`;
-    setApp(CATEGORIES.map((c) => `
+    setApp(`<button type="button" class="btn-primary" id="home-scan">QR-Code scannen &amp; Auftrag freigeben</button>`
+        + CATEGORIES.map((c) => `
         <h2 class="category-title">${escHTML(c.title)}</h2>
         <div class="home-grid">${c.types.map(button).join('')}</div>`).join(''));
+    document.getElementById('home-scan').addEventListener('click', showScannerPage);
+}
+
+// Buttons below a result: scan the next QR code, or back to the main page.
+const AFTER_BUTTONS = '<button type="button" class="btn-primary" id="plot-scan" style="margin-top:24px">N&auml;chsten QR-Code scannen</button>'
+    + '<button type="button" class="btn-secondary" id="plot-home">Zur Startseite</button>';
+function wireAfterButtons() {
+    const s = document.getElementById('plot-scan');
+    if (s) s.addEventListener('click', showScannerPage);
+    const h = document.getElementById('plot-home');
+    if (h) h.addEventListener('click', showHome);
 }
 
 function showLabelPage(type) {
@@ -534,17 +546,20 @@ async function showReleasePage(key) {
                 <div class="release-icon">&#10003;</div>
                 <div class="release-title">Druckauftrag gesendet!</div>
                 <div class="release-sub">Das Label wird jetzt gedruckt.</div>
+                ${AFTER_BUTTONS}
             </div>
         `);
-        setTimeout(showHome, 3000);
+        wireAfterButtons();
     } catch (err) {
         setApp(`
             <div class="card release-card">
                 <div class="release-icon">&#10007;</div>
                 <div class="release-title">Fehler beim Senden</div>
                 <div class="release-sub">${escHTML(err.message)}</div>
+                ${AFTER_BUTTONS}
             </div>
         `);
+        wireAfterButtons();
     }
 }
 
@@ -638,12 +653,8 @@ function showPlotterPage(job, key, dev = '') {
         cancelBtn.textContent = whileMoving ? 'Anhalten' : 'Abbrechen';
     };
     const invalidKey = () => plotCard('&#10007;', 'QR-Code ung&uuml;ltig oder abgelaufen',
-        'Bitte den aktuellen QR-Code auf dem Plotter-Display scannen.',
-        '<button type="button" class="btn-primary" id="plot-scan" style="margin-top:24px">QR-Code scannen</button>');
-    const offerScan = () => {
-        const b = document.getElementById('plot-scan');
-        if (b) b.addEventListener('click', showScannerPage);
-    };
+        'Bitte den aktuellen QR-Code auf dem Plotter-Display scannen.', AFTER_BUTTONS);
+    const offerScan = wireAfterButtons;
 
     const run = async (action) => {
         if (action === 'cancel' && moving) {  // stops the head only; the job stays waiting
@@ -661,16 +672,19 @@ function showPlotterPage(job, key, dev = '') {
                     : 'Testquadrat wird geschnitten…', true);
             });
             if (state === 'released') {
-                const again = pen ? '<button type="button" class="btn-primary" id="plot-scan" style="margin-top:24px">N&auml;chsten QR-Code scannen</button>' : '';
-                plotCard('&#10003;', 'Gestartet', pen ? 'Der Plotter zeichnet jetzt.' : 'Bitte den Plotter auf ONLINE stellen, falls noch nicht geschehen.');
+                const again = AFTER_BUTTONS;
+                plotCard('&#10003;', 'Gestartet', pen ? 'Der Plotter zeichnet jetzt.' : 'Bitte den Plotter auf ONLINE stellen, falls noch nicht geschehen.',
+                    '<button type="button" class="btn-secondary" id="plot-home" style="margin-top:24px">Zur Startseite</button>');
+                offerScan();
                 _plotJobWatch = { job, onResult: (s) => {
                     if (s === 'done')        { plotCard('&#10003;', 'Fertig', pen ? 'Die Zeichnung ist fertig.' : 'Der Schnitt wurde gesendet.', again); offerScan(); }
-                    else if (s === 'failed') plotCard('&#10007;', pen ? 'Nicht gezeichnet' : 'Nicht geschnitten', 'Siehe Anzeige am Plotter.');
+                    else if (s === 'failed') { plotCard('&#10007;', pen ? 'Nicht gezeichnet' : 'Nicht geschnitten', 'Siehe Anzeige am Plotter.', again); offerScan(); }
                 } };
                 return;
             }
             if (state === 'cancelled') {
-                plotCard('&#10003;', 'Abgebrochen', 'Der Auftrag wurde verworfen.');
+                plotCard('&#10003;', 'Abgebrochen', 'Der Auftrag wurde verworfen.', AFTER_BUTTONS);
+                offerScan();
                 return;
             }
             if (state === 'rejected') { invalidKey(); offerScan(); return; }

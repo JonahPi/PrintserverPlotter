@@ -80,7 +80,7 @@ Anyone can read and send messages on a public broker, so each release is protect
 
 **Measured on the machine (2026-12-11, blade-up probes):** HPGL **X is the roll movement** (any length), and X+ moves like the plotter's X+ key. HPGL **Y is the knife** (at most 1200 mm), and Y+ moves it to the left. So HPGL uses the same axes as the plotter's sticker (x = roll, y = knife). Earlier versions assumed the opposite, so the coordinate system came out turned by 90 degrees and the first test squares went the wrong way.
 
-The drawing's **width runs along the roll (X)** and its **height along the knife (Y, limit 1200 mm)**. The test squares form a row along Y, the 20 mm shift after a test square and the park position (10 mm beyond the cut) are along X. The code and `pi/config.py` use the names *knife* (HPGL Y) and *roll* (HPGL X).
+The drawing's **width runs along the roll (X)** and its **height along the knife (Y, limit 1200 mm)**. The test squares form a row along Y, the 20 mm shift of every cut and Rahmen and the park position (10 mm beyond the cut) are along X. The code and `pi/config.py` use the names *knife* (HPGL Y) and *roll* (HPGL X).
 
 **Directions (open, to be checked):** after the axis correction the direction options are `PLOTTER_FLIP_KNIFE = True` and `PLOTTER_FLIP_ROLL = False`. This is a best estimate, not measured: the output of an asymmetric shape ("R", section 7.3) must be checked, and if it comes out mirrored or upside down, the two flags are changed accordingly.
 
@@ -149,7 +149,7 @@ The first version cuts one file at a time, at its original size. Blade pressure 
 | F25 | Frame | **Rahmen** can be used any number of times before **Start**. It does not use up the release key and does not start the job (section 10.1). |
 | F26 | Text | The app offers a font size for the address plot: `var` (default, as now) or one of four fixed sizes (section 10.2). |
 | F27 | Test square | For a waiting Helocut job the plotter page has a **Testquadrat 15 mm** button that cuts a small square at the starting point, so the knife settings can be checked before **Start**. The job stays waiting (section 10.4). |
-| F28 | Test square | The first square is cut at the starting point (origin), each further one beside the previous one along the knife (the sticker's y-axis). After at least one square the next cut starts 20 mm further along the roll (the square plus 5 mm), so nothing is cut twice. |
+| F28 | Test square | The first square is cut at the starting point (origin), each further one beside the previous one along the knife (the sticker's y-axis). Every cut and every **Rahmen** of the vinyl cutter starts 20 mm further along the roll (the square plus 5 mm), with or without a test square, so nothing is cut twice and **Rahmen** shows where the job will really be cut. |
 | F30 | Cut | After a cut the head moves to the furthest cut position along the roll plus 10 mm, so the cut can be taken off with the roll still installed. Frame and test square return to the starting point. |
 | F29 | Labels | Every label form of the app except QR-Code can send its label to the AxiDraw instead of the label printer. The Pi writes the lines with the wording of the printed label (section 9.1). |
 
@@ -307,7 +307,8 @@ Do this first, because everything else depends on it.
 | Text: font size `var` | Same result as before this extension |
 | Every label form except QR-Code, switched to Stiftplotter | Is queued, and drawn with the wording of the printed label |
 | Test square on the Helocut | A closed 15 mm square at the starting point, the job stays waiting |
-| Two test squares, then **Start** | The first square is at the starting point, the second beside it along the knife. The job starts 20 mm further along the roll and touches neither |
+| Two test squares, then **Start** | The first square is at the starting point, the second beside it along the knife. The job starts 20 mm further along the roll and touches neither. **Rahmen** (before or after the squares) shows the same 20 mm shifted position |
+| Home page of the app | A button "QR-Code scannen & Auftrag freigeben" opens the in-app camera. After a release (label printer or plotter), "Nächsten QR-Code scannen" and "Zur Startseite" appear, so the phone's camera app is not needed |
 | After a cut | The head stands 10 mm beyond the furthest cut along the roll, and the cut can be removed with the roll installed |
 | Test square, then change pressure at the plotter (offline, then online) | The starting point is unchanged, so the next square lies beside the last one |
 | **Anhalten** with the Helocut offline during a test square | The page says stopped, the job is still waiting |
@@ -401,7 +402,7 @@ The user places paper or vinyl by eye and only sees where the job lands once it 
 **Testquadrat 15 mm** cuts a closed square at the starting point so the user can check pressure and blade depth before **Start**.
 
 - The first square is cut at the starting point, each further one 20 mm further along the knife (the sticker's y-axis), in a row. A first version put the squares at a negative roll position; the Helocut then moved wildly, so no negative coordinate is sent.
-- After at least one square, the next cut and **Rahmen** start 20 mm further along the roll (the sticker's x-axis): the square plus a 5 mm gap. The starting point on the plotter stays as it is.
+- Every cut and **Rahmen** start 20 mm further along the roll (the sticker's x-axis): the square plus a 5 mm gap. The shift is always applied, so **Rahmen** matches the cut even if it is run before the test squares. The starting point on the plotter stays as it is.
 - The row belongs to the plotter, not to the job: if the tested job is cancelled, the next one is still shifted. It restarts when a cut starts, and is lost when the service restarts.
 - After a cut the head goes to the furthest cut position along the roll plus 10 mm (the knife at its start), so the roll has moved the cut out of the way and it can be taken off with the roll installed. The user sets a new starting point for the next job.
 - "Sent" means the data has reached the converter. The plotter may still be cutting, or be waiting to go online.

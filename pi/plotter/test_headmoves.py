@@ -136,11 +136,11 @@ class HeadMoves(unittest.TestCase):
         self.assertEqual(extent(points(hpgl, 'PD')), (20, 60, 0, 30))
         self.assertTrue(hpgl.endswith(f'PU{(60 + 10) * 40},0;'))
 
-    def test_job_without_test_square_is_not_shifted(self):
+    def test_job_without_test_square_is_shifted_too(self):   # always: Rahmen and the cut must agree
         self.add()
         hpgl = self.cut()
-        self.assertEqual(extent(points(hpgl, 'PD')), (0, 40, 0, 30))
-        self.assertTrue(hpgl.endswith(f'PU{(40 + 10) * 40},0;'))
+        self.assertEqual(extent(points(hpgl, 'PD')), (20, 60, 0, 30))
+        self.assertTrue(hpgl.endswith(f'PU{(60 + 10) * 40},0;'))
 
     def test_shift_is_used_once_and_the_row_starts_again(self):
         self.add('a.svg'); self.add('b.svg')
@@ -162,7 +162,7 @@ class HeadMoves(unittest.TestCase):
         self.add()
         self.assertEqual(self.move('frame'), ('framing', 'framed'))
         self.assertNotIn('PD', self.port.sent[-1])
-        self.assertEqual(extent(points(self.port.sent[-1], 'PU')[:-1]), (0, 40, 0, 30))
+        self.assertEqual(extent(points(self.port.sent[-1], 'PU')[:-1]), (20, 60, 0, 30))
         self.move('testsquare')
         self.move('frame')
         self.assertEqual(extent(points(self.port.sent[-1], 'PU')[:-1]), (20, 60, 0, 30))

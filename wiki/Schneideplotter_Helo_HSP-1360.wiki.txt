@@ -114,7 +114,7 @@ Beide Knöpfe stehen auf der Seite, die der QR-Code öffnet. Der Auftrag bleibt 
 
 * '''Testquadrat 15 mm''' schneidet am Startpunkt ein kleines Quadrat. Es soll sich sauber abziehen lassen, ohne dass das Trägerpapier durchgeschnitten ist. Wenn nicht: Andruck oder Messer anpassen und nochmals testen. Das nächste Quadrat wird daneben geschnitten.
 * Das erste Quadrat liegt am Startpunkt, jedes weitere daneben in Richtung der Messerachse (y).
-* Den '''Startpunkt nicht verstellen''': Dein Auftrag beginnt nach einem Testquadrat automatisch 20 mm weiter in Rollenrichtung (x), damit er die Quadrate nicht überschneidet.
+* Den '''Startpunkt nicht verstellen''': Dein Auftrag (und der Rahmen) beginnt immer automatisch 20 mm weiter in Rollenrichtung (x), damit er die Testquadrate nicht überschneidet.
 * '''Rahmen''' fährt den Umriss deines Auftrags mit angehobenem Messer ab. So siehst du, ob die Folie reicht.
 * '''Anhalten''' bricht nur Testquadrat oder Rahmen ab.
 
