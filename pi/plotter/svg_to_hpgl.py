@@ -1,10 +1,10 @@
 """SVG -> HPGL conversion for the Helocut HSP-1360 (FSD F2-F7).
 
-Axes (HPGL): X = knife carriage, at most 1200 mm; Y = roll movement, any length.
-The drawing is rotated 90 degrees onto the plotter: the SVG's height runs along the knife
-(limit 1200 mm), the SVG's width runs along the roll. On the plotter's sticker the roll
-movement is called the x-axis and the knife the y-axis; HPGL is the other way round.
-The direction signs (flip_knife / flip_roll) are set by a test cut with an asymmetric shape.
+Axes (measured on the machine, 2026-12-11): HPGL X = the roll movement, any length (the plotter's
+sticker calls it the x-axis, X+ like its X+ key); HPGL Y = the knife carriage, at most 1200 mm (the
+sticker's y-axis, Y+ moves it to the left).
+The drawing's width runs along the roll (X), its height along the knife (Y, limit 1200 mm).
+The direction signs (flip_roll / flip_knife) are set by a test cut with an asymmetric shape.
 """
 import math
 import xml.etree.ElementTree as ET
@@ -29,11 +29,11 @@ class ConversionError(Exception):
 @dataclass
 class Settings:
     units_per_mm: float = 40.0
-    knife_scale: float = 1.0       # correction along the knife (measured about +2 %, calibration pending)
-    roll_scale: float = 1.0        # correction along the roll (exact so far)
-    max_height_mm: float = 1200.0  # confirmed: the drawing height runs along the knife
-    flip_knife: bool = False       # mirror the direction along the knife
-    flip_roll: bool = False        # mirror the direction along the roll
+    knife_scale: float = 1.0       # correction along the knife (HPGL Y)
+    roll_scale: float = 1.0        # correction along the roll (HPGL X); it cut about 2 to 2.5 % too long
+    max_height_mm: float = 1200.0  # the knife axis (the drawing's height) is limited; the roll is not
+    flip_knife: bool = False       # mirror the direction along the knife (the drawing's height)
+    flip_roll: bool = False        # mirror the direction along the roll (the drawing's width)
     overlap_mm: float = 1.0
     blade_offset_mm: float = 0.0   # corner compensation not implemented yet (see FSD 7.2)
     flatten_tol_mm: float = 0.05
@@ -147,8 +147,8 @@ def _overlap(pts, dist):
 
 
 def _to_hpgl(moves, s, end=(0.0, 0.0)):
-    """HPGL program from (pen, [(knife_mm, roll_mm), ...]) moves, pen 'PU' or 'PD'. The head ends at
-    `end` (knife, roll), by default the start point.
+    """HPGL program from (pen, [(x_mm, y_mm), ...]) moves, pen 'PU' or 'PD'. X is the roll, Y the
+    knife. The head ends at `end` (x, y), by default the start point.
 
     No trailing SP0: on the HSP-1360 it seems to leave the plotter ignoring axis moves for the next
     job (only the knife moves) until it is power-cycled. The manual test square, which ended with
@@ -160,13 +160,13 @@ def _to_hpgl(moves, s, end=(0.0, 0.0)):
     return ';'.join(cmds) + ';'
 
 
-def test_square(size_mm, knife_offset_mm, s: Settings = Settings()):
-    """A closed square to check the knife settings, `knife_offset_mm` along the knife from the start
-    point, so that repeated tests lie side by side. It starts at the origin: a negative position
-    made the Helocut move wildly."""
-    x0, x1 = knife_offset_mm * s.knife_scale, (knife_offset_mm + size_mm) * s.knife_scale
-    y0, y1 = 0.0, size_mm * s.roll_scale
-    if x1 > s.max_height_mm:
+def test_square(size_mm, row_offset_mm, s: Settings = Settings()):
+    """A closed square to check the knife settings, `row_offset_mm` along the knife (HPGL Y) from the
+    start point, so that repeated tests lie side by side in a row. It starts at the origin: a negative
+    position made the Helocut move wildly. Along X (the roll) it lies at 0 to `size_mm`."""
+    x0, x1 = 0.0, size_mm * s.roll_scale
+    y0, y1 = row_offset_mm * s.knife_scale, (row_offset_mm + size_mm) * s.knife_scale
+    if y1 > s.max_height_mm:                               # Y is the knife axis
         raise ConversionError('No room for another test square; set a new starting point')
     pts = _overlap([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], s.overlap_mm)
     return _to_hpgl([('PU', pts[:1]), ('PD', pts[1:])], s)
@@ -174,16 +174,16 @@ def test_square(size_mm, knife_offset_mm, s: Settings = Settings()):
 
 def frame(width_mm, height_mm, s: Settings = Settings(), roll_offset_mm=0.0):
     """Outline of a drawing of this size (as returned by convert) with the blade UP: no PD at all.
-    `roll_offset_mm` places it where a job would be cut after test squares."""
+    `roll_offset_mm` places it where a job would be cut after test squares (along the roll, HPGL X)."""
     r0 = roll_offset_mm * s.roll_scale
-    corners = [(0.0, r0), (height_mm, r0), (height_mm, r0 + width_mm), (0.0, r0 + width_mm), (0.0, r0)]
+    corners = [(r0, 0.0), (r0 + width_mm, 0.0), (r0 + width_mm, height_mm), (r0, height_mm), (r0, 0.0)]
     return _to_hpgl([('PU', [c]) for c in corners], s)
 
 
 def convert(svg_path, s: Settings = Settings(), roll_offset_mm=0.0):
     """Return (hpgl_string, (width_mm, height_mm)). Raises ConversionError.
-    `roll_offset_mm` starts the drawing that much further along the roll (after test squares).
-    The program ends with the head `s.exit_mm` beyond the last cut along the roll, so that the roll
+    `roll_offset_mm` starts the drawing that much further along the roll, HPGL X (after test squares).
+    The program ends with the head `s.exit_mm` beyond the last cut along the roll (X), so that the roll
     has moved the cut out and it can be taken off with the roll still installed."""
     try:
         root = ET.parse(svg_path).getroot()
@@ -229,10 +229,10 @@ def convert(svg_path, s: Settings = Settings(), roll_offset_mm=0.0):
     if height > s.max_height_mm:
         raise ConversionError(f'Drawing is {height:.0f} mm high; maximum is {s.max_height_mm:.0f} mm')
 
-    def tf(p):  # F6: drawing starts at the set start point, no margin. Returns HPGL (X knife, Y roll)
-        knife = (p[1] - miny) if not s.flip_knife else (maxy - p[1])
+    def tf(p):  # F6: drawing starts at the set start point, no margin. Returns HPGL (X roll, Y knife)
         roll = (p[0] - minx) if not s.flip_roll else (maxx - p[0])
-        return (knife * s.knife_scale, (roll + roll_offset_mm) * s.roll_scale)
+        knife = (p[1] - miny) if not s.flip_knife else (maxy - p[1])
+        return ((roll + roll_offset_mm) * s.roll_scale, knife * s.knife_scale)
 
     moves = []
     for i in _order_inner_first(subs):
@@ -243,5 +243,5 @@ def convert(svg_path, s: Settings = Settings(), roll_offset_mm=0.0):
                 pts = pts[:-1]
             pts = _overlap(pts, s.overlap_mm)
         moves += [('PU', pts[:1]), ('PD', pts[1:])]
-    far = max(y for _, pts in moves for _, y in pts)           # furthest point along the roll, shift included
-    return _to_hpgl(moves, s, end=(0.0, far + s.exit_mm)), (width, height)
+    far = max(x for _, pts in moves for x, _ in pts)           # furthest point along the roll (X), shift included
+    return _to_hpgl(moves, s, end=(far + s.exit_mm, 0.0)), (width, height)

@@ -37,11 +37,13 @@ PLOTTER_BAUD           = 9600           # 8N1, XON/XOFF
 PLOTTER_JOB_ROOT       = "/mnt/plotter" # NAS share mounted via /etc/fstab; Waiting/Cutting/Done/Failed are shared
 PLOTTER_DROP_FOLDER    = "Drop here Helocut"
 PLOTTER_UNITS_PER_MM   = 40
-PLOTTER_KNIFE_SCALE    = 1.0            # along the knife (HPGL X); calibrate (measured ~+2 %)
-PLOTTER_ROLL_SCALE     = 1.0            # along the roll movement (HPGL Y); exact so far
-PLOTTER_MAX_HEIGHT_MM  = 1200           # drawing height runs along the knife; confirmed limit
-PLOTTER_FLIP_KNIFE     = True           # set by a test cut with an asymmetric shape
-PLOTTER_FLIP_ROLL      = True 
+# Axes (measured 2026-12-11): HPGL X = roll (any length), HPGL Y = knife (limit 1200 mm).
+# The drawing's width runs along the roll, its height along the knife.
+PLOTTER_KNIFE_SCALE    = 1.0            # along the knife (HPGL Y)
+PLOTTER_ROLL_SCALE     = 1.0            # along the roll (HPGL X); calibrate: it cut about 2 to 2.5 % too long
+PLOTTER_MAX_HEIGHT_MM  = 1200           # the drawing's height, along the knife
+PLOTTER_FLIP_KNIFE     = True           # set by a test cut with an asymmetric shape ("R")
+PLOTTER_FLIP_ROLL      = False
 PLOTTER_OVERLAP_MM     = 1.0
 PLOTTER_BLADE_OFFSET_MM = 0.0           # corner compensation not implemented yet
 PLOTTER_TEST_SQUARE_MM = 15.0           # knife test square, offered in the app before Start

@@ -78,9 +78,11 @@ Anyone can read and send messages on a public broker, so each release is protect
 
 ### Axes
 
-The drawing is turned by 90 degrees onto the plotter. Its height runs along the knife, and its width runs along the roll. The plotter's sticker calls the roll movement the x-axis and the knife the y-axis. HPGL uses the opposite naming: its X is the knife and its Y is the roll movement. The code and `pi/config.py` use the names *knife* and *roll* to avoid the confusion.
+**Measured on the machine (2026-12-11, blade-up probes):** HPGL **X is the roll movement** (any length), and X+ moves like the plotter's X+ key. HPGL **Y is the knife** (at most 1200 mm), and Y+ moves it to the left. So HPGL uses the same axes as the plotter's sticker (x = roll, y = knife). Earlier versions assumed the opposite, so the coordinate system came out turned by 90 degrees and the first test squares went the wrong way.
 
-The first test cut came out turned 90 degrees counterclockwise, so both direction options (`PLOTTER_FLIP_KNIFE` and `PLOTTER_FLIP_ROLL`) are set. That turns the output by 180 degrees: it now comes out turned 90 degrees clockwise, and the vinyl is turned by hand to read it. The check with an asymmetric shape (section 7.3) is still open.
+The drawing's **width runs along the roll (X)** and its **height along the knife (Y, limit 1200 mm)**. The test squares form a row along Y, the 20 mm shift after a test square and the park position (10 mm beyond the cut) are along X. The code and `pi/config.py` use the names *knife* (HPGL Y) and *roll* (HPGL X).
+
+**Directions (open, to be checked):** after the axis correction the direction options are `PLOTTER_FLIP_KNIFE = True` and `PLOTTER_FLIP_ROLL = False`. This is a best estimate, not measured: the output of an asymmetric shape ("R", section 7.3) must be checked, and if it comes out mirrored or upside down, the two flags are changed accordingly.
 
 The AxiDraw is set up so that a plot comes out turned 90 degrees counterclockwise on the paper. `plot_svg.py` therefore rotates every drawing 90 degrees clockwise before plotting (`ROTATE_CW_DEG`), and the result looks as it does on screen. The size limit applies to the drawing as it looks on screen.
 
@@ -192,7 +194,7 @@ The topics serve both plotters, because job numbers are shared. Messages on `eas
 | Park position after a cut | 10 mm beyond the furthest cut along the roll (`PLOTTER_EXIT_MM`) |
 | Maximum cutting height (along the knife) | 1200 mm |
 | Scale along the knife and along the roll | 1.0 each, to be calibrated |
-| Direction along the knife and along the roll | Both flipped (after the first test cut came out turned 90 degrees counterclockwise), to be confirmed by the "R" test |
+| Direction along the knife and along the roll | Knife flipped, roll not flipped (estimate after the axis correction), to be confirmed by the "R" test |
 | Port | `/dev/ttyUSB0`, to be confirmed |
 | Baud rate and handshake | Read from the plotter |
 | Drop folder | `Drop here Helocut` (`PLOTTER_DROP_FOLDER`) |
@@ -259,9 +261,9 @@ Do this first, because everything else depends on it.
 - [ ] Test stopping an AxiDraw plot on the machine (delete the file from **Cutting**): the pen lifts and the motors are released.
 - [ ] Watch whether a long vinyl cut blocking the AxiDraw is a problem in practice (one job at a time over both plotters).
 - [ ] Run the acceptance tests with a pen or scrap vinyl.
-- [ ] Calibrate the plotter along the knife (it cuts about 2 to 2.5 % too long; the roll axis is exact). Then set `PLOTTER_KNIFE_SCALE` if the plotter itself can't be corrected.
 - [ ] Fix the Pi's power supply. `vcgencmd get_throttled` reported undervoltage, the Pi dropped off the network once, and the USB-serial converter dropped out after the AxiDraw was added. Use a 5 V, 2.5 A supply or a powered USB hub.
 - [ ] Decide on blade offset compensation (the Pi doesn't do it yet).
+- [ ] Cut an asymmetric shape ("R") to confirm the directions (`PLOTTER_FLIP_KNIFE`, `PLOTTER_FLIP_ROLL`) after the axis correction, and calibrate the roll axis (HPGL X, the drawing's width): it cut about 2 to 2.5 % too long, and the knife axis is exact. Set `PLOTTER_ROLL_SCALE` if the plotter itself can't be corrected.
 
 ## 8. Acceptance tests
 

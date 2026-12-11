@@ -18,9 +18,10 @@ class T(unittest.TestCase):
     def test_square_100mm(self):
         h, (w, hh) = self.run_('<rect x="10" y="10" width="100" height="100"/>', attrs='width="150mm" height="150mm" viewBox="0 0 150 150"')
         self.assertAlmostEqual(w, 100, 2); self.assertAlmostEqual(hh, 100, 2)
-        P = pts(h)
+        P = pts(h)[:-1]                                  # the last move parks the head beyond the cut
         self.assertEqual((min(x for x, _ in P), min(y for _, y in P)), (0, 0))
-        self.assertEqual(max(x for x, _ in P), 4000)
+        self.assertEqual((max(x for x, _ in P), max(y for _, y in P)), (4000, 4000))
+        self.assertEqual(pts(h)[-1], (4400, 0))
 
     def test_pixel_only_96dpi(self):
         _, (w, _) = self.run_('<rect width="96" height="96"/>', attrs='width="96" height="96"')
@@ -54,7 +55,7 @@ class T(unittest.TestCase):
         with self.assertRaisesRegex(ConversionError, 'Images cannot be cut'):
             self.run_('<image style="display:none"/>')
 
-    def test_too_high_is_rejected(self):                # height runs along the knife (1200 mm)
+    def test_too_high_is_rejected(self):                # height runs along the knife, HPGL Y (1200 mm)
         with self.assertRaisesRegex(ConversionError, 'high; maximum is 1200'):
             self.run_('<rect width="10" height="1500"/>', attrs='width="10mm" height="1500mm" viewBox="0 0 10 1500"')
 
@@ -62,16 +63,18 @@ class T(unittest.TestCase):
         h, (w, hh) = self.run_('<rect width="3000" height="100"/>', attrs='width="3000mm" height="100mm" viewBox="0 0 3000 100"')
         self.assertAlmostEqual(w, 3000, 1)
 
-    def test_axes_mapping(self):                         # SVG x -> roll (HPGL Y), SVG y -> knife (HPGL X)
+    def test_axes_mapping(self):                         # SVG x -> roll (HPGL X), SVG y -> knife (HPGL Y)
         h, _ = self.run_('<path d="M0 0 L100 0 L100 50" fill="none"/>')
-        self.assertEqual(pts(h), [(0, 0), (0, 4000), (2000, 4000), (0, 4400)])   # last move: 10 mm beyond the cut
+        self.assertEqual(pts(h), [(0, 0), (4000, 0), (4000, 2000), (4400, 0)])   # last move: 10 mm beyond the cut along the roll (X)
 
     def test_flip_flags_mirror_directions(self):
         import tempfile, os
         p = svg('<path d="M0 0 L100 0 L100 50" fill="none"/>')
         try:
             h, _ = convert(p, Settings(flip_knife=True))
-            self.assertEqual(pts(h), [(2000, 0), (2000, 4000), (0, 4000), (0, 4400)])
+            self.assertEqual(pts(h), [(0, 2000), (4000, 2000), (4000, 0), (4400, 0)])
+            h, _ = convert(p, Settings(flip_roll=True))
+            self.assertEqual(pts(h), [(4000, 0), (0, 0), (0, 2000), (4400, 0)])
         finally:
             os.remove(p)
 
