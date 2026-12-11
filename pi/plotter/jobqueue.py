@@ -47,7 +47,7 @@ class JobQueue:
     def __init__(self, root, port, settings=None, stable_seconds=3, keep_days=7,
                  on_change=lambda: None, on_result=lambda job, state: None,
                  convert=None, device='', kind='cutter', numbers=None, drop=DROP, private_keep_hours=6,
-                 test_square_mm=15.0, test_gap_mm=5.0, test_roll_sign=-1):
+                 test_square_mm=15.0, test_gap_mm=5.0):
         self.root, self.port = root, port
         self.settings = settings or conv.Settings()
         self.convert = convert or (lambda path: conv.convert(path, self.settings))
@@ -64,7 +64,6 @@ class JobQueue:
         self._seen = {}          # path -> (size, mtime, first_stable_time)
         self._dims = {}          # job number -> (w_mm, h_mm)
         self.test_square_mm, self.test_gap_mm = test_square_mm, test_gap_mm
-        self.test_roll_sign = test_roll_sign   # -1: squares lie on the negative roll side, away from the housing
         self.test_squares = 0    # cut at the current start point since the last job (cutter only)
         self.aux = None          # (job, 'frame' | 'testsquare') while the head moves for a waiting job
         self._aux_stop = False
@@ -250,12 +249,17 @@ class JobQueue:
                 return False
             shutil.move(self._p(WAITING, f), self._p(CUTTING, f))
             self.cutting_job, self.progress = job, 0.0
-            self.test_squares = 0                  # the next test squares start a new row
-        threading.Thread(target=self._cut, args=(f,), daemon=True).start()
+            offset = self._roll_offset()
+            self.test_squares = 0                  # the job after this one starts a new count
+        threading.Thread(target=self._cut, args=(f, offset), daemon=True).start()
         self.on_change()
         return True
 
     # ── Frame and test square: the head moves, the job stays waiting ─────────
+    def _roll_offset(self):
+        """How far along the roll the next cut starts, so it does not run over test squares."""
+        return self.test_square_mm + self.test_gap_mm if self.test_squares else 0.0
+
     def run_frame(self, job, done=lambda state: None):
         """Trace the outline of a waiting job with blade or pen up. False if it cannot start now.
         `done` is called with 'ok', 'stopped' or 'failed'."""
@@ -266,7 +270,7 @@ class JobQueue:
             path = self._p(WAITING, f)
             if self.kind == 'cutter':
                 w, h = self._dims.get(job) or self.convert(path)[1]
-                hpgl = conv.frame(w, h, self.settings)
+                hpgl = conv.frame(w, h, self.settings, self._roll_offset())
                 send = lambda stop: self.port.send(hpgl, should_stop=stop)
             else:
                 send = lambda stop: self.port.frame(path, should_stop=stop)
@@ -280,12 +284,10 @@ class JobQueue:
             if self.kind != 'cutter' or not f or self.cutting_job is not None or self.aux is not None:
                 return False
             try:
-                pitch = self.test_square_mm + self.test_gap_mm
-                # one row along the knife; the row lies one pitch away from the start point on the roll,
-                # so the squares are not under the housing and never touch the job
-                roll = self.test_roll_sign * pitch
-                hpgl = conv.test_square(self.test_square_mm, self.test_squares * pitch, self.settings,
-                                        roll_offset_mm=roll)
+                # the first square at the origin, each further one beside it along the knife
+                hpgl = conv.test_square(self.test_square_mm,
+                                        self.test_squares * (self.test_square_mm + self.test_gap_mm),
+                                        self.settings)
             except conv.ConversionError as e:
                 log.warning('%s', e)
                 return False
@@ -317,10 +319,13 @@ class JobQueue:
     def stop_aux(self):
         self._aux_stop = True
 
-    def _cut(self, f):
+    def _cut(self, f, roll_offset=0.0):
         path = self._p(CUTTING, f)
         try:
-            payload, _ = self.convert(path)
+            if roll_offset:
+                payload, _ = conv.convert(path, self.settings, roll_offset_mm=roll_offset)
+            else:
+                payload, _ = self.convert(path)
             ok = self.port.send(payload,
                                 should_stop=lambda: not os.path.exists(path),   # F12
                                 on_progress=self._progress)

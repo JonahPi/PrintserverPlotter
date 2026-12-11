@@ -150,7 +150,8 @@ def main():
                 units_per_mm=config.PLOTTER_UNITS_PER_MM, knife_scale=config.PLOTTER_KNIFE_SCALE,
                 roll_scale=config.PLOTTER_ROLL_SCALE, max_height_mm=config.PLOTTER_MAX_HEIGHT_MM,
                 flip_knife=config.PLOTTER_FLIP_KNIFE, flip_roll=config.PLOTTER_FLIP_ROLL,
-                overlap_mm=config.PLOTTER_OVERLAP_MM, blade_offset_mm=config.PLOTTER_BLADE_OFFSET_MM)
+                overlap_mm=config.PLOTTER_OVERLAP_MM, blade_offset_mm=config.PLOTTER_BLADE_OFFSET_MM,
+                exit_mm=config.PLOTTER_EXIT_MM)
             numbers = JobNumbers()                # one numbering for all devices
             queues = []
             axi_queue = None
@@ -162,8 +163,7 @@ def main():
                                        device='Helocut', kind='cutter', numbers=numbers,
                                        drop=config.PLOTTER_DROP_FOLDER,
                                        test_square_mm=config.PLOTTER_TEST_SQUARE_MM,
-                                       test_gap_mm=config.PLOTTER_TEST_GAP_MM,
-                                       test_roll_sign=config.PLOTTER_TEST_ROLL_SIGN))
+                                       test_gap_mm=config.PLOTTER_TEST_GAP_MM))
                 log.info('Vinyl cutter enabled on %s, jobs in %s', config.PLOTTER_PORT, config.PLOTTER_JOB_ROOT)
             except Exception:
                 log.exception('Vinyl cutter could not start.')

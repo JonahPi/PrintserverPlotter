@@ -64,14 +64,14 @@ class T(unittest.TestCase):
 
     def test_axes_mapping(self):                         # SVG x -> roll (HPGL Y), SVG y -> knife (HPGL X)
         h, _ = self.run_('<path d="M0 0 L100 0 L100 50" fill="none"/>')
-        self.assertEqual(pts(h), [(0, 0), (0, 4000), (2000, 4000), (0, 0)])
+        self.assertEqual(pts(h), [(0, 0), (0, 4000), (2000, 4000), (0, 4400)])   # last move: 10 mm beyond the cut
 
     def test_flip_flags_mirror_directions(self):
         import tempfile, os
         p = svg('<path d="M0 0 L100 0 L100 50" fill="none"/>')
         try:
             h, _ = convert(p, Settings(flip_knife=True))
-            self.assertEqual(pts(h), [(2000, 0), (2000, 4000), (0, 4000), (0, 0)])
+            self.assertEqual(pts(h), [(2000, 0), (2000, 4000), (0, 4000), (0, 4400)])
         finally:
             os.remove(p)
 

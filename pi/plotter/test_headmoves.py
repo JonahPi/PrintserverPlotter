@@ -54,7 +54,6 @@ class Hpgl(unittest.TestCase):
     def test_test_square_is_closed_and_has_its_size(self):
         hpgl = conv.test_square(15, 0)
         self.assertEqual(extent(points(hpgl, 'PD')), (0, 15, 0, 15))
-        self.assertEqual(extent(points(conv.test_square(15, 0, roll_offset_mm=-20), 'PD')), (0, 15, -20, -5))
         self.assertTrue(hpgl.startswith('IN;SP1;PU0,0;PD'))
         self.assertTrue(hpgl.endswith('PU0,0;'))
         self.assertNotIn('SP0', hpgl)
@@ -67,9 +66,20 @@ class Hpgl(unittest.TestCase):
             conv.test_square(15, 1190)
 
     def test_frame_never_puts_the_blade_down(self):
-        hpgl = conv.frame(40, 30)
+        hpgl = conv.frame(40, 30, roll_offset_mm=20)
         self.assertNotIn('PD', hpgl)
-        self.assertEqual(extent(points(hpgl, 'PU')[:-1]), (0, 30, 0, 40))      # last move: back to the start
+        self.assertEqual(extent(points(hpgl, 'PU')[:-1]), (0, 30, 20, 60))     # last move: back to the start
+        self.assertTrue(hpgl.endswith('PU0,0;'))
+
+    def test_a_cut_ends_10_mm_beyond_the_furthest_cut_along_the_roll(self):
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, 'a.svg')
+        with open(path, 'w') as f:
+            f.write(SVG)
+        for offset in (0, 20):
+            hpgl, _ = conv.convert(path, roll_offset_mm=offset)
+            self.assertTrue(hpgl.endswith(f'PU0,{(40 + offset + 10) * 40};'), hpgl[-30:])
+            self.assertEqual(extent(points(hpgl, 'PD'))[3], 40 + offset)
 
 
 class HeadMoves(unittest.TestCase):
@@ -110,43 +120,52 @@ class HeadMoves(unittest.TestCase):
         self.assertEqual([w[0] for w in self.q.waiting()], [1])
         self.assertEqual(self.c._key, key)
 
-    def test_squares_lie_in_one_row_along_the_knife_20_mm_on_the_negative_roll_side(self):
+    def test_squares_lie_in_a_row_along_the_knife_starting_at_the_origin(self):
         self.add()
         for _ in range(3):
             self.move('testsquare')
         self.assertEqual([extent(points(h, 'PD')) for h in self.port.sent],
-                         [(0, 15, -20, -5), (20, 35, -20, -5), (40, 55, -20, -5)])
+                         [(0, 15, 0, 15), (20, 35, 0, 15), (40, 55, 0, 15)])
+        self.assertTrue(all(h.endswith('PU0,0;') for h in self.port.sent))
 
-    def test_the_job_is_not_shifted_by_test_squares(self):
+    def test_job_starts_20_mm_along_the_roll_after_a_test_square_and_parks_beyond_its_end(self):
         self.add()
         self.move('testsquare')
-        self.assertEqual(extent(points(self.cut(), 'PD')), (0, 30, 0, 40))
+        hpgl = self.cut()
+        self.assertEqual(extent(points(hpgl, 'PD')), (0, 30, 20, 60))
+        self.assertTrue(hpgl.endswith(f'PU0,{(60 + 10) * 40};'))
 
-    def test_row_starts_again_after_a_cut(self):
+    def test_job_without_test_square_is_not_shifted(self):
+        self.add()
+        hpgl = self.cut()
+        self.assertEqual(extent(points(hpgl, 'PD')), (0, 30, 0, 40))
+        self.assertTrue(hpgl.endswith(f'PU0,{(40 + 10) * 40};'))
+
+    def test_shift_is_used_once_and_the_row_starts_again(self):
         self.add('a.svg'); self.add('b.svg')
         self.move('testsquare'); self.move('testsquare')
-        self.cut(1)
+        self.assertEqual(extent(points(self.cut(1), 'PD'))[2], 20)
         self.c.render()
-        self.move_job(2)
-        self.assertEqual(extent(points(self.port.sent[-1], 'PD'))[:2], (0, 15))
+        self.assertEqual(self.msg('testsquare', job=2), 'testing')
+        wait(lambda: self.q.aux is None and self.sent[-1]['state'] == 'tested')
+        self.assertEqual(extent(points(self.port.sent[-1], 'PD')), (0, 15, 0, 15))
+        self.assertEqual(extent(points(self.cut(2), 'PD'))[2], 20)
 
-    def move_job(self, job):
-        before = len(self.port.sent)
-        self.assertEqual(self.msg('testsquare', job=job), 'testing')
-        wait(lambda: self.q.aux is None and len(self.port.sent) > before)
+    def test_shift_stays_when_the_tested_job_is_cancelled(self):
+        self.add('a.svg'); self.add('b.svg')
+        self.move('testsquare')
+        self.msg('cancel')
+        self.assertEqual(extent(points(self.cut(2), 'PD'))[2], 20)
 
-    def test_frame_is_the_outline_of_the_job_at_the_start_point(self):
+    def test_frame_shows_where_the_job_will_land(self):
         self.add()
         self.assertEqual(self.move('frame'), ('framing', 'framed'))
         self.assertNotIn('PD', self.port.sent[-1])
         self.assertEqual(extent(points(self.port.sent[-1], 'PU')[:-1]), (0, 30, 0, 40))
-        self.assertEqual(len(self.q.waiting()), 1)
-
-    def test_roll_sign_can_be_turned_round(self):
-        self.q.test_roll_sign = 1
-        self.add()
         self.move('testsquare')
-        self.assertEqual(extent(points(self.port.sent[-1], 'PD')), (0, 15, 20, 35))
+        self.move('frame')
+        self.assertEqual(extent(points(self.port.sent[-1], 'PU')[:-1]), (0, 30, 20, 60))
+        self.assertEqual(len(self.q.waiting()), 1)
 
     def test_wrong_key_moves_nothing(self):
         self.add()

@@ -147,7 +147,8 @@ The first version cuts one file at a time, at its original size. Blade pressure 
 | F25 | Frame | **Rahmen** can be used any number of times before **Start**. It does not use up the release key and does not start the job (section 10.1). |
 | F26 | Text | The app offers a font size for the address plot: `var` (default, as now) or one of four fixed sizes (section 10.2). |
 | F27 | Test square | For a waiting Helocut job the plotter page has a **Testquadrat 15 mm** button that cuts a small square at the starting point, so the knife settings can be checked before **Start**. The job stays waiting (section 10.4). |
-| F28 | Test square | The squares lie 20 mm from the starting point on the negative roll side, so the plotter housing does not hide them, and in one row along the knife. A further test square is cut beside the previous one. The job itself is not moved. |
+| F28 | Test square | The first square is cut at the starting point (origin), each further one beside the previous one along the knife (the sticker's y-axis). After at least one square the next cut starts 20 mm further along the roll (the square plus 5 mm), so nothing is cut twice. |
+| F30 | Cut | After a cut the head moves to the furthest cut position along the roll plus 10 mm, so the cut can be taken off with the roll still installed. Frame and test square return to the starting point. |
 | F29 | Labels | Every label form of the app except QR-Code can send its label to the AxiDraw instead of the label printer. The Pi writes the lines with the wording of the printed label (section 9.1). |
 
 ## 6. Software configuration
@@ -187,7 +188,8 @@ The topics serve both plotters, because job numbers are shared. Messages on `eas
 | Resolution | 40 plotter units per mm |
 | Blade offset | 0.25 mm |
 | Overlap on closed shapes | 1 mm |
-| Test square, gap and side | 15 mm and 5 mm (`PLOTTER_TEST_SQUARE_MM`, `PLOTTER_TEST_GAP_MM`). `PLOTTER_TEST_ROLL_SIGN = -1` puts the squares on the negative roll side (turn to `+1` if that is the wrong side) |
+| Test square and gap | 15 mm and 5 mm (`PLOTTER_TEST_SQUARE_MM`, `PLOTTER_TEST_GAP_MM`) |
+| Park position after a cut | 10 mm beyond the furthest cut along the roll (`PLOTTER_EXIT_MM`) |
 | Maximum cutting height (along the knife) | 1200 mm |
 | Scale along the knife and along the roll | 1.0 each, to be calibrated |
 | Direction along the knife and along the roll | Both flipped (after the first test cut came out turned 90 degrees counterclockwise), to be confirmed by the "R" test |
@@ -303,9 +305,9 @@ Do this first, because everything else depends on it.
 | Text: font size `var` | Same result as before this extension |
 | Every label form except QR-Code, switched to Stiftplotter | Is queued, and drawn with the wording of the printed label |
 | Test square on the Helocut | A closed 15 mm square at the starting point, the job stays waiting |
-| Two test squares, then **Start** | The squares lie side by side in a row along the knife, 20 mm from the starting point on the negative roll side and visible, not under the housing. The job starts at the starting point and touches neither |
+| Two test squares, then **Start** | The first square is at the starting point, the second beside it along the knife. The job starts 20 mm further along the roll and touches neither |
+| After a cut | The head stands 10 mm beyond the furthest cut along the roll, and the cut can be removed with the roll installed |
 | Test square, then change pressure at the plotter (offline, then online) | The starting point is unchanged, so the next square lies beside the last one |
-| Test square with the roll at its start | The plotter accepts the negative roll position (no clipping at the origin) |
 | **Anhalten** with the Helocut offline during a test square | The page says stopped, the job is still waiting |
 | A file named `Axidraw_logo.svg` in `Drop here Helocut` | Stays in the Helocut queue and is not taken over by the AxiDraw |
 
@@ -396,14 +398,14 @@ The user places paper or vinyl by eye and only sees where the job lands once it 
 
 **Testquadrat 15 mm** cuts a closed square at the starting point so the user can check pressure and blade depth before **Start**.
 
-- The squares lie 20 mm from the starting point toward the negative end of the roll axis (the sticker's x-axis), because the plotter housing hid them on the other side. The first square is at the starting point's knife position, each further one 20 mm further along the knife (the sticker's y-axis), in a row.
-- The job is not moved: it starts at the starting point, and the squares lie outside its area (5 mm gap). **Rahmen** is the plain outline of the job.
-- The row restarts at the first position when a cut starts, and after a restart of the service. If the user sets a new starting point, the next square goes to the first position again only after a cut; until then it continues the row.
-- `PLOTTER_TEST_ROLL_SIGN` sets the side. If the squares come out on the housing side, change it to `+1`.
+- The first square is cut at the starting point, each further one 20 mm further along the knife (the sticker's y-axis), in a row. A first version put the squares at a negative roll position; the Helocut then moved wildly, so no negative coordinate is sent.
+- After at least one square, the next cut and **Rahmen** start 20 mm further along the roll (the sticker's x-axis): the square plus a 5 mm gap. The starting point on the plotter stays as it is.
+- The row belongs to the plotter, not to the job: if the tested job is cancelled, the next one is still shifted. It restarts when a cut starts, and is lost when the service restarts.
+- After a cut the head goes to the furthest cut position along the roll plus 10 mm (the knife at its start), so the roll has moved the cut out of the way and it can be taken off with the roll installed. The user sets a new starting point for the next job.
 - "Sent" means the data has reached the converter. The plotter may still be cutting, or be waiting to go online.
 
 ### 10.5 Open points
 
-- [ ] Check on the Helocut that the negative roll position is accepted (the plotter must not clip at the origin), that the squares come out on the visible side, and that the starting point survives going offline to change pressure and online again.
+- [ ] Check on the Helocut that the squares and the shifted job do not overlap, that the squares are not hidden by the housing, that the starting point survives going offline to change pressure and online again, and that the head parks 10 mm beyond the cut.
 - [ ] Check that **Rahmen** on the Helocut never lowers the blade (first on scrap material).
 - [ ] Try the font sizes and Normschrift on the fablab AxiDraw.

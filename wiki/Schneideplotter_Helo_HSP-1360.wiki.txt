@@ -113,7 +113,8 @@ Wichtig:
 Beide Knöpfe stehen auf der Seite, die der QR-Code öffnet. Der Auftrag bleibt dabei wartend. Der Plotter muss dafür '''ONLINE''' sein.
 
 * '''Testquadrat 15 mm''' schneidet am Startpunkt ein kleines Quadrat. Es soll sich sauber abziehen lassen, ohne dass das Trägerpapier durchgeschnitten ist. Wenn nicht: Andruck oder Messer anpassen und nochmals testen. Das nächste Quadrat wird daneben geschnitten.
-* Die Quadrate liegen 20 mm vor dem Startpunkt (Richtung x−, vor dem Gehäuse sichtbar) und in einer Reihe nebeneinander. Dein Auftrag beginnt unverändert am Startpunkt.
+* Das erste Quadrat liegt am Startpunkt, jedes weitere daneben in Richtung der Messerachse (y).
+* Den '''Startpunkt nicht verstellen''': Dein Auftrag beginnt nach einem Testquadrat automatisch 20 mm weiter in Rollenrichtung (x), damit er die Quadrate nicht überschneidet.
 * '''Rahmen''' fährt den Umriss deines Auftrags mit angehobenem Messer ab. So siehst du, ob die Folie reicht.
 * '''Anhalten''' bricht nur Testquadrat oder Rahmen ab.
 
@@ -125,6 +126,8 @@ Das Display zeigt den Dateinamen und den Fortschritt.
 '''Schnitt abbrechen:'''
 # Die Datei aus dem Ordner '''Cutting''' löschen. Der Pi sendet dann keine Daten mehr und hebt das Messer.
 # Am Plotter '''Pause''' drücken, damit er nicht weiterschneidet, was er schon empfangen hat.<!-- Bitte prüfen, welche Taste (Pause, Offline oder Reset) einen Schnitt sofort abbricht und den Datenspeicher leert. -->
+
+Nach dem Schnitt fährt das Messer 10 mm hinter den letzten Schnitt in Rollenrichtung. So lässt sich das Ausgeschnittene bei eingespannter Rolle abnehmen. Für den nächsten Auftrag setzt du einen neuen Startpunkt.
 
 Etikettendruck am selben Gerät läuft während des Schnitts normal weiter.
 
