@@ -1,0 +1,140 @@
+__TOC__
+
+Die '''EasyLabel-App''' ist eine Web-App für das Handy. Mit ihr kannst du im Fablab
+* '''Etiketten drucken''' (Etikettendrucker Brother QL-820NWB),
+* '''Etiketten mit dem Stift plotten''' (Penplotter, siehe [[Pen plotter]]) und
+* '''Aufträge freigeben''': Druckaufträge, Schneideaufträge ([[Schneideplotter Helo HSP-1360|Helocut]]) und Zeichenaufträge ([[Pen plotter|Penplotter]]).
+
+Die App ist '''kostenlos''', du musst nichts installieren und brauchst kein Konto.
+
+[[File:EasyLabel_App_Startseite.png|250px|Startseite der EasyLabel-App]]
+
+== Kurz erklärt ==
+{| class="wikitable"
+! Ich möchte … !! Dann …
+|-
+| ein Etikett drucken || Etikett wählen, ausfüllen, ''Vorbereiten'' tippen, am Drucker den QR-Code auf dem Display scannen
+|-
+| ein Etikett mit dem Stift plotten || Etikett wählen, ausfüllen, oben auf ''Stiftplotter'' umschalten, ''Zum Plotter senden'' tippen, am Plotter den QR-Code scannen und ''Start'' tippen
+|-
+| eine SVG-Datei schneiden oder zeichnen || Datei in den Netzwerkordner kopieren (siehe die Seiten der Plotter), am Plotter den QR-Code scannen und ''Start'' tippen
+|-
+| einen wartenden Auftrag freigeben || Auf der Startseite ''QR-Code scannen & Auftrag freigeben'' tippen und den QR-Code am Display scannen
+|}
+
+== App öffnen ==
+Die App liegt hier:
+
+<pre>https://jonahpi.github.io/EasyLabelPrinting/</pre>
+
+* An Arbeitsplätzen können QR-Codes hängen, die direkt das passende Etikett öffnen.
+* Du kannst die App auf dem Handy zum '''Home-Bildschirm''' hinzufügen (Browser-Menü ''Zum Startbildschirm hinzufügen''). Dann startet sie wie eine normale App.
+* Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein. Oben rechts zeigt ein grüner Punkt, dass die App verbunden ist, daneben steht, ob der Etikettendrucker online ist (''Printer ON'' / ''Printer OFF'').
+* Die App speichert deine Texte nicht. Die zuletzt gewählte Schrift und Schriftgrösse für den Penplotter merkt sich dein Handy.
+
+== Startseite ==
+Die Startseite hat oben den Knopf '''QR-Code scannen & Auftrag freigeben'''. Darunter stehen die Etiketten, in Gruppen:
+
+{| class="wikitable"
+! Gruppe !! Etiketten
+|-
+| '''Allgemein''' || ''Freitext Standard'' (Text mit mehreren Zeilen), ''QR-Code'' (QR-Code mit Titel)
+|-
+| '''Querformat''' || ''1-zeilig (riesig!)'', ''2-zeilig'', ''3-zeilig'', ''4-zeilig'': Text im Querformat, 1 bis 4 Zeilen
+|-
+| '''Beschriftung''' || ''Filament'', ''Privates Material'', ''3D Print Pickup'': vorbereitete Formulare für Filamentrollen, private Materialkisten und fertige 3D-Drucke
+|}
+
+== Etikett drucken ==
+# Auf der Startseite das Etikett wählen, z.B. ''Filament''.
+# Felder ausfüllen. Pflichtfelder (z.B. ''Mitglied'') müssen ausgefüllt sein. Bei einigen Etiketten kannst du die '''Anzahl Kopien''' wählen und die erste Zeile fett drucken.
+# Oben ist ''Etikettendrucker'' gewählt. Tippe auf '''Vorbereiten'''.
+# Die App öffnet sofort die Kamera. Gehe zum Drucker und halte die Kamera auf den '''QR-Code auf dem Display''' neben dem Drucker.
+# Die App meldet ''Druckauftrag gesendet!'', und das Etikett wird gedruckt. Du musst nichts weiter tippen.
+# Tippe auf '''Nächsten QR-Code scannen''' für ein weiteres Etikett oder auf '''Zur Startseite'''.
+
+[[File:EasyLabel_App_Etikett_Drucker.png|250px|Etikett ausfüllen]]
+[[File:EasyLabel_App_Etikett_gedruckt.png|250px|Druckauftrag gesendet]]
+
+Der Etikettendrucker druckt erst, wenn du den QR-Code am Display scannst. So landen keine Etiketten im Drucker, wenn niemand davor steht. Der Code auf dem Display wechselt alle 5 Minuten. Scanne immer den aktuellen Code.
+
+Das Etikett ''QR-Code'' kann nur gedruckt werden, nicht geplottet.
+
+== Etikett mit dem Stift plotten ==
+Jedes Etikett ausser ''QR-Code'' kann der Penplotter mit dem Stift schreiben, z.B. für Adressen auf Karten.
+
+# Etikett wählen und ausfüllen.
+# Oben auf '''Stiftplotter''' umschalten.
+# Einstellungen wählen:
+#* '''Papierformat''': Adressetikett 74 × 52 mm, halbe Postkarte 148 × 52 mm oder Postkarte 148 × 105 mm.
+#* '''Schrift''': ''Handschrift'' oder ''Normschrift (ISO 3098)''.
+#* '''Schriftgrösse''': ''var'' (so gross wie möglich) oder 3 / 4 / 5 / 6 mm. Passt der Text in der gewählten Grösse nicht aufs Papier, meldet die App das.
+#* '''Anzahl Kopien''': 1 bis 20. Jede Kopie ist ein eigener Auftrag mit eigenem QR-Code.
+# '''Zum Plotter senden''' tippen. Die App meldet ''In der Warteschlange'' mit den Auftragsnummern.
+# Papier in den Penplotter legen und den Stift von Hand auf die '''linke obere Ecke des Feldes''' stellen.
+# Am Display den QR-Code scannen (siehe unten), bei Bedarf '''Rahmen''', dann '''Start'''.
+
+[[File:EasyLabel_App_Etikett_Stiftplotter.png|250px|Umschalter Stiftplotter und Einstellungen]]
+[[File:EasyLabel_App_Warteschlange.png|250px|Auftrag in der Warteschlange]]
+
+Dein Text wird auf dem Pi nicht gespeichert und nicht in Dateinamen oder Protokollen verwendet. Ein Auftrag, den niemand startet, wird nach 6 Stunden gelöscht.
+
+== Auftrag freigeben (Schneiden und Zeichnen) ==
+Für Dateien, die du in den Netzwerkordner kopiert hast, und für Etiketten, die du an den Stiftplotter gesendet hast:
+
+# Tippe auf der Startseite auf '''QR-Code scannen & Auftrag freigeben'''. (Du kannst den Code auch mit der normalen Kamera-App des Handys scannen, das ist aber nicht nötig.)
+# Halte die Kamera auf den QR-Code am Display des Plotters.
+# Die Seite des Auftrags öffnet sich: ''Schneidauftrag #…'' für den Helocut oder ''Penplotter Auftrag #…'' für den Penplotter.
+# Tippe auf '''Start'''. Das Öffnen der Seite startet nichts, erst dein Tipp auf ''Start'' gibt den Auftrag frei.
+# Die App meldet ''Gestartet'' und später ''Fertig''.
+# Tippe auf '''Nächsten QR-Code scannen''' für den nächsten Auftrag oder auf '''Zur Startseite'''.
+
+[[File:EasyLabel_App_Schneideauftrag.png|250px|Seite eines Schneidauftrags]]
+[[File:EasyLabel_App_Penplotter.png|250px|Seite eines Penplotter-Auftrags]]
+[[File:EasyLabel_App_Gestartet.png|250px|Auftrag gestartet]]
+
+{| class="wikitable"
+! Knopf !! Funktion
+|-
+| '''Start''' || Gibt den Auftrag frei. Der Helocut schneidet, sobald der Plotter auf ONLINE steht. Der Penplotter zeichnet sofort.
+|-
+| '''Rahmen''' || Fährt den Umriss des Auftrags mit angehobenem Messer bzw. Stift ab, damit du die Lage siehst. Beim Helocut liegt der Rahmen schon dort, wo der Schnitt beginnt (siehe [[Schneideplotter Helo HSP-1360]]).
+|-
+| '''Testquadrat 15 mm''' || Nur Helocut: Schneidet ein kleines Quadrat, um Messer und Andruck zu prüfen.
+|-
+| '''Anhalten''' || Erscheint, während sich der Plotter für ''Rahmen'' oder ''Testquadrat'' bewegt. Hält nur diese Bewegung an. Der Auftrag bleibt wartend.
+|-
+| '''Abbrechen''' || Verwirft den Auftrag.
+|}
+
+[[File:EasyLabel_App_Testquadrat.png|250px|Testquadrat gesendet]]
+
+Wichtig:
+* Jeder QR-Code gilt '''nur 5 Minuten''' und '''nur einmal'''. Ein altes Foto des Codes startet nichts. Das Display zeigt automatisch einen neuen Code.
+* Wartet ein anderer Auftrag oder läuft einer der Plotter, erscheint dein QR-Code erst, wenn du an der Reihe bist. Es läuft immer nur ein Auftrag.
+* Meldet die App ''Ein Plotter ist gerade in Betrieb'', warte kurz und tippe nochmals auf ''Start''.
+
+== Probleme und Lösungen ==
+{| class="wikitable"
+! Problem !! Lösung
+|-
+| ''Printer OFF'' oder ''Drucker nicht erreichbar'' || Der Etikettendrucker ist aus oder nicht verbunden. Das Etikett wird trotzdem vorbereitet. Prüfe den Drucker, bevor du den QR-Code scannst.
+|-
+| Die Kamera startet nicht || Erlaube der App den Zugriff auf die Kamera in den Browser-Einstellungen. Alternativ scannst du den QR-Code mit der normalen Kamera-App des Handys.
+|-
+| „QR-Code ungültig oder abgelaufen“ || Den '''aktuellen''' Code am Display scannen. Er gilt 5 Minuten und nur einmal.
+|-
+| Keine Antwort nach ''Start'' || Internetverbindung des Handys prüfen und nochmals tippen. Das Display zeigt „No connection“, wenn der Pi nicht im Netzwerk ist.
+|-
+| Die App zeigt alten Inhalt oder bleibt leer || Seite neu laden oder die App ganz schliessen und neu öffnen.
+|-
+| „Gerade wird ein anderer Text vorbereitet“ || Kurz warten und nochmals auf ''Zum Plotter senden'' tippen.
+|-
+| Der Text passt nicht aufs Papier || Kleinere Schriftgrösse oder ''var'' wählen, oder ein grösseres Papierformat.
+|}
+
+== Hinweise für Betreuer ==
+* Die App ist eine statische Seite (PWA) auf GitHub Pages: https://github.com/JonahPi/EasyLabelPrinting (Ordner ''docs''). Sie spricht über MQTT mit dem Raspberry Pi (Hostname ''EasyLabel''), der den Etikettendrucker, den Helocut und den Penplotter bedient.
+* Die Beschreibung der Plotter-Lösung steht in https://github.com/JonahPi/PrintserverPlotter.
+* Die Bilder auf dieser Seite sind Bildschirmfotos der App. Sie liegen im Repository im Ordner ''wiki/images'' und müssen im Wiki hochgeladen werden (Dateinamen gleich lassen).
+* Nach einer neuen App-Version kann es sein, dass Handys die alte Version zeigen. Dann die App ganz schliessen und neu öffnen.

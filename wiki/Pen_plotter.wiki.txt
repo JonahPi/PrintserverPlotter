@@ -21,6 +21,8 @@ Du brauchst für den Penplotter '''keine Software''' auf dem Plotter-PC: Du legs
 | 5 || Der Plotter zeichnet sofort. Er muss nicht online gestellt werden
 |}
 
+Die Freigabe und das Plotten von Etiketten laufen über die Web-App, siehe [[EasyLabel App]].
+
 Der Schneideplotter [[Schneideplotter Helo HSP-1360|Helo HSP-1360]] (Helocut) hängt am selben Raspberry Pi und benutzt dasselbe Display und denselben QR-Code. Es läuft immer nur ein Auftrag auf einem der beiden Plotter, der älteste zuerst.
 
 == 1. Datei vorbereiten ==
@@ -60,11 +62,13 @@ Mache bei einer neuen Datei zuerst einen Test auf einem Probeblatt.
 Das Display am Plotter zeigt den nächsten wartenden Auftrag: Nummer, den Plotter in eckigen Klammern (''[Axidraw]''), Dateiname, Grösse in mm und einen '''QR-Code'''.
 
 # Prüfe Nummer, Dateiname und Grösse auf dem Display.
-# Scanne den QR-Code mit dem Handy (Kamera-App). Die Seite ''Penplotter Auftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
+# Scanne den QR-Code mit dem Handy: entweder in der App ([[EasyLabel App|EasyLabel-App]], Knopf ''QR-Code scannen & Auftrag freigeben'' auf der Startseite) oder mit der Kamera-App. Die Seite ''Penplotter Auftrag #…'' öffnet sich. Das Handy kann im Fablab-WLAN oder im Mobilfunknetz sein.
 # Optional: '''Rahmen''' fährt den Umriss mit angehobenem Stift ab, damit du die Lage auf dem Papier siehst.
 # Tippe auf '''Start'''. Mit ''Abbrechen'' verwirfst du den Auftrag.
 # Die Seite meldet ''Gestartet''. Der Plotter zeichnet sofort.
-# Nach dem Zeichnen meldet die Seite ''Fertig''.
+# Nach dem Zeichnen meldet die Seite ''Fertig''. Mit '''Nächsten QR-Code scannen''' machst du direkt mit dem nächsten Auftrag weiter, mit '''Zur Startseite''' gehst du zurück zur App-Startseite.
+
+[[File:EasyLabel_App_Penplotter.png|250px|Seite ''Penplotter Auftrag'' in der App]]
 
 Wichtig:
 * Das Öffnen des Links startet den Plotter '''nicht'''. Erst dein Tipp auf ''Start'' gibt den Auftrag frei.
@@ -73,13 +77,16 @@ Wichtig:
 * Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
 
 == Etiketten und Adressen ohne eigene Datei ==
-Die Web-App des Etikettendruckers kann Etiketten auch vom Penplotter schreiben lassen (alle ausser QR-Code):
+Die Web-App des Etikettendruckers ([[EasyLabel App]]) kann Etiketten auch vom Penplotter schreiben lassen (alle ausser QR-Code):
 
 # Etikett in der App wählen, ausfüllen und oben auf '''Stiftplotter''' umschalten.
 # Papierformat (Adressetikett 74 × 52 mm, halbe oder ganze Postkarte), Schrift (Handschrift oder Normschrift ISO 3098), Schriftgrösse und Anzahl Kopien wählen.
 # '''Zum Plotter senden''' tippen.
 # Papier einlegen und den Stift auf die '''linke obere Ecke des Feldes''' stellen.
 # QR-Code am Display scannen, bei Bedarf '''Rahmen''', dann '''Start'''. Jede Kopie hat ihren eigenen QR-Code.
+
+[[File:EasyLabel_App_Etikett_Stiftplotter.png|250px|Etikett in der App auf Stiftplotter umgeschaltet]]
+[[File:EasyLabel_App_Warteschlange.png|250px|Auftrag in der Warteschlange]]
 
 Der Text wird nicht gespeichert. Ein Auftrag, den niemand startet, wird nach 6 Stunden gelöscht.
 
@@ -153,7 +160,7 @@ Dateien in ''Done'' und ''Failed'' werden nach 7 Tagen automatisch gelöscht. We
 
 == Hinweise für Betreuer ==
 * Beide Plotter hängen an einem Raspberry Pi (Hostname ''EasyLabel''), der gleichzeitig den Etikettendrucker bedient. Der Pi holt die Dateien aus den Ordnern auf dem Fablab-NAS (<code>\\fablabnas\scratch\0_Printserver-Plotter</code>), prüft sie und zeigt den QR-Code auf dem Display. Es läuft immer nur ein Auftrag, der älteste zuerst.
-* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'', ''Rahmen'' und ''Abbrechen'' hat.
+* Die Freigabe läuft über die Web-App des Etikettendruckers (<code>https://jonahpi.github.io/EasyLabelPrinting/</code>), die eine Plotter-Seite mit ''Start'', ''Rahmen'' und ''Abbrechen'' hat (siehe [[EasyLabel App]]).
 * Software, Einstellungen und Beschreibung: https://github.com/JonahPi/PrintserverPlotter
 * Der AxiDraw (V3, EiBotBoard) ist direkt per USB am Pi (<code>/dev/ttyACM0</code>). Die Python-Bibliothek <code>pyaxidraw</code> läuft in einer eigenen virtuellen Umgebung (<code>~/axidraw-venv</code>), das Skript <code>~/axidraw/plot_svg.py</code> prüft und zeichnet die Datei. Einstellungen stehen im Abschnitt ''AXIDRAW'' in <code>pi/config.py</code>.
 * Läuft der Plotter nicht an, zuerst die Stromversorgung des Pi prüfen: Bei Unterspannung können USB-Geräte die Verbindung verlieren. Abhilfe: Netzteil mit 5 V / mindestens 2.5 A oder ein aktiver USB-Hub. Danach den Dienst neu starten (<code>sudo systemctl restart easylabel</code>).

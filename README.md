@@ -34,7 +34,7 @@ This repository holds only what is new or changed. EasyLabelPrinting itself is n
 | `axidraw/plot_svg.py` | Checks, rewrites and plots one SVG on the AxiDraw, then releases the motors. Runs on the Pi in its own virtual environment |
 | `axidraw/watch_dropfolder.py`, `DropHere/` | The test setup from before the integration: a watcher on a PC that sends files to the Pi, without QR release. Not used by the service |
 | `docs/app.js`, `docs/style.css`, `docs/sw.js` | The web app with the label forms and the plotter page. The app is served from the `EasyLabelPrinting` repository's GitHub Pages, where these files are also published |
-| `wiki/` | Wiki texts (German, MediaWiki markup): `Pen_plotter.wiki.txt` and `Schneideplotter_Helo_HSP-1360.wiki.txt` |
+| `wiki/` | Wiki texts (German, MediaWiki markup): `Pen_plotter.wiki.txt`, `Schneideplotter_Helo_HSP-1360.wiki.txt` and `EasyLabel_App.wiki.txt`. App screenshots for the wiki are in `wiki/images/` (upload them with the same file names) |
 | `pi/requirements-plotter.txt` | Extra Python packages for the service (`python3-svgelements`, `python3-serial` from apt on the Pi) |
 
 ## Install on the Pi
