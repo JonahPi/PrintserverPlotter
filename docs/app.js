@@ -680,7 +680,7 @@ function showPlotterPage(job, key, dev = '') {
             } else if (state === 'tested') {
                 note('Testquadrat gesendet. Lässt es sich sauber abziehen, ohne das Trägerpapier zu durchschneiden? '
                    + 'Sonst Messer oder Druck anpassen und nochmals testen (das neue Quadrat liegt daneben). '
-                   + 'Startpunkt so lassen: der Auftrag beginnt automatisch 20 mm weiter.', true);
+                   + 'Das Quadrat liegt 20 mm vor dem Startpunkt, der Auftrag bleibt unverändert am Startpunkt.', true);
             } else if (state === 'stopped') {
                 note('Angehalten. Der Auftrag wartet noch.', false);
             } else if (state === 'busy') {

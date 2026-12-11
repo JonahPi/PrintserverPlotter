@@ -157,27 +157,26 @@ def _to_hpgl(moves, s):
     return ';'.join(cmds + ['PU0,0']) + ';'
 
 
-def test_square(size_mm, knife_offset_mm, s: Settings = Settings()):
-    """A closed square to check the knife settings, `knife_offset_mm` along the knife from the start
-    point, so that repeated tests lie side by side."""
+def test_square(size_mm, knife_offset_mm, s: Settings = Settings(), roll_offset_mm=0.0):
+    """A closed square to check the knife settings. It lies `knife_offset_mm` along the knife and
+    `roll_offset_mm` along the roll from the start point, so that repeated tests lie side by side
+    and away from the job (and, with a negative roll offset, out from under the plotter housing)."""
     x0, x1 = knife_offset_mm * s.knife_scale, (knife_offset_mm + size_mm) * s.knife_scale
-    y1 = size_mm * s.roll_scale
+    y0, y1 = roll_offset_mm * s.roll_scale, (roll_offset_mm + size_mm) * s.roll_scale
     if x1 > s.max_height_mm:
         raise ConversionError('No room for another test square; set a new starting point')
-    pts = _overlap([(x0, 0.0), (x1, 0.0), (x1, y1), (x0, y1)], s.overlap_mm)
+    pts = _overlap([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], s.overlap_mm)
     return _to_hpgl([('PU', pts[:1]), ('PD', pts[1:])], s)
 
 
-def frame(width_mm, height_mm, s: Settings = Settings(), roll_offset_mm=0.0):
+def frame(width_mm, height_mm, s: Settings = Settings()):
     """Outline of a drawing of this size (as returned by convert) with the blade UP: no PD at all."""
-    r0 = roll_offset_mm * s.roll_scale
-    corners = [(0.0, r0), (height_mm, r0), (height_mm, r0 + width_mm), (0.0, r0 + width_mm), (0.0, r0)]
+    corners = [(0.0, 0.0), (height_mm, 0.0), (height_mm, width_mm), (0.0, width_mm), (0.0, 0.0)]
     return _to_hpgl([('PU', [c]) for c in corners], s)
 
 
-def convert(svg_path, s: Settings = Settings(), roll_offset_mm=0.0):
-    """Return (hpgl_string, (width_mm, height_mm)). Raises ConversionError.
-    `roll_offset_mm` starts the drawing that much further along the roll (after a test square)."""
+def convert(svg_path, s: Settings = Settings()):
+    """Return (hpgl_string, (width_mm, height_mm)). Raises ConversionError."""
     try:
         root = ET.parse(svg_path).getroot()
     except ET.ParseError:
@@ -225,7 +224,7 @@ def convert(svg_path, s: Settings = Settings(), roll_offset_mm=0.0):
     def tf(p):  # F6: drawing starts at the set start point, no margin. Returns HPGL (X knife, Y roll)
         knife = (p[1] - miny) if not s.flip_knife else (maxy - p[1])
         roll = (p[0] - minx) if not s.flip_roll else (maxx - p[0])
-        return (knife * s.knife_scale, (roll + roll_offset_mm) * s.roll_scale)
+        return (knife * s.knife_scale, roll * s.roll_scale)
 
     moves = []
     for i in _order_inner_first(subs):

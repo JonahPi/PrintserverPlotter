@@ -162,7 +162,8 @@ def main():
                                        device='Helocut', kind='cutter', numbers=numbers,
                                        drop=config.PLOTTER_DROP_FOLDER,
                                        test_square_mm=config.PLOTTER_TEST_SQUARE_MM,
-                                       test_gap_mm=config.PLOTTER_TEST_GAP_MM))
+                                       test_gap_mm=config.PLOTTER_TEST_GAP_MM,
+                                       test_roll_sign=config.PLOTTER_TEST_ROLL_SIGN))
                 log.info('Vinyl cutter enabled on %s, jobs in %s', config.PLOTTER_PORT, config.PLOTTER_JOB_ROOT)
             except Exception:
                 log.exception('Vinyl cutter could not start.')
