@@ -707,7 +707,11 @@ function showPlotterPage(job, key, dev = '') {
             note(err.message, false);
         }
     };
-    document.getElementById('plot-start').addEventListener('click', () => run('start'));
+    document.getElementById('plot-start').addEventListener('click', () => {
+        // Speed and pressure can only be set on the cutter's panel; it ignores values sent by the Pi.
+        if (pen || window.confirm('Empfohlene Einstellung am Plotter (im ONLINE-Modus):\n\n'
+            + 'Geschwindigkeit: 75 mm/s\nAndruck: 100 g\n\nJetzt starten?')) run('start');
+    });
     document.getElementById('plot-frame').addEventListener('click', () => run('frame'));
     if (!pen) document.getElementById('plot-test').addEventListener('click', () => run('testsquare'));
     cancelBtn.addEventListener('click', () => run('cancel'));

@@ -412,3 +412,9 @@ The user places paper or vinyl by eye and only sees where the job lands once it 
 - [ ] Check on the Helocut that the squares and the shifted job do not overlap, that the squares are not hidden by the housing, that the starting point survives going offline to change pressure and online again, and that the head parks 10 mm beyond the cut.
 - [ ] Check that **Rahmen** on the Helocut never lowers the blade (first on scrap material).
 - [ ] Try the font sizes and Normschrift on the fablab AxiDraw.
+
+### 10.6 Speed, pressure and origin: results on the Helocut (2026-12-13)
+
+- **Speed and pressure** can only be set on the panel, in online mode. The plotter ignored `VS` and `FS` (HPGL) and `V` and `BP` (DM/PL). On **Start** the app recommends 75 mm/s and 100 g.
+- **Origin** has to be set on the plotter. A test square sent with `PR` came out as an open triangle: the steps were read as absolute positions.
+- **Open:** `pi/plotter/probe.py --pr 1`, `--pr 2` (other ways to send relative moves, blade up) and `--where` (whether the plotter reports its position) could still allow starting at the head without setting the origin.

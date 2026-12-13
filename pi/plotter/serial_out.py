@@ -37,7 +37,7 @@ class PlotterPort:
     def abort(self):
         """Drop unsent data and lift the blade. The plotter still finishes what it holds."""
         self._ser.reset_output_buffer()
-        self._ser.write(b'PU;')
+        self._ser.write(b';PU;')   # ';' ends a command cut off half way
         self._ser.flush()
 
     def close(self):

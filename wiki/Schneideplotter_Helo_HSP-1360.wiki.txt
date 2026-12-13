@@ -28,7 +28,7 @@ Preise für Folien sind am Folien-Cutter angeschlagen.
 Folien gibt's z.B. bei [1]
 
 == Anleitung des Herstellers ==
-Der Hersteller stellt eine Anleitung als PDF zur Verfügung, die vor allem das Gerät beschreibt. Die Nutzung ist hier unten beschrieben. Klingenandruck und Geschwindigkeit stellst du direkt am Plotter ein, nicht über die Datei.
+Der Hersteller stellt eine Anleitung als PDF zur Verfügung, die vor allem das Gerät beschreibt. Die Nutzung ist hier unten beschrieben. Klingenandruck und Geschwindigkeit stellst du direkt am Plotter ein, nicht über die Datei. Empfohlen sind '''75 mm/s''' und '''100 g''' (im Online-Modus einstellen).
 
 == Achsen am Plotter ==
 Auf dem Aufkleber am Plotter steht:
