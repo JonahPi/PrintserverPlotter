@@ -28,7 +28,7 @@ Preise für Folien sind am Folien-Cutter angeschlagen.
 Folien gibt's z.B. bei [1]
 
 == Anleitung des Herstellers ==
-Der Hersteller stellt eine Anleitung als PDF zur Verfügung, die vor allem das Gerät beschreibt. Die Nutzung ist hier unten beschrieben. Klingenandruck und Geschwindigkeit stellst du direkt am Plotter ein, nicht über die Datei. Empfohlen sind '''75 mm/s''' und '''100 g''' (im Online-Modus einstellen).
+Der Hersteller stellt eine Anleitung als PDF zur Verfügung, die vor allem das Gerät beschreibt. Die Nutzung ist hier unten beschrieben. Klingenandruck und Geschwindigkeit stellst du direkt am Plotter ein, nicht über die Datei. Empfohlen sind '''75 mm/s''' und '''75 g''' (im Online-Modus einstellen).
 
 == Achsen am Plotter ==
 Auf dem Aufkleber am Plotter steht:
@@ -108,7 +108,7 @@ Wichtig:
 * Der QR-Code gilt '''nur 5 Minuten''' und nur einmal. Ein altes Foto des Codes schneidet nichts. Nach Ablauf erscheint auf dem Display automatisch ein neuer Code.
 * Wartet noch ein anderer Auftrag oder ist einer der beiden Plotter (Schneideplotter oder Penplotter) gerade in Betrieb, erscheint dein QR-Code erst, wenn du an der Reihe bist.
 * Das Display zeigt in eckigen Klammern, für welchen Plotter der Auftrag ist: ''[Helocut]''.
-* Der Plotter ist noch nicht online? Das ist kein Problem: Der Auftrag wird festgehalten und beginnt, sobald du den Plotter auf ONLINE stellst. Das Display zeigt dann „Set plotter to online“.
+* Der Plotter ist noch nicht online? Das ist kein Problem: Der Auftrag wird festgehalten und beginnt, sobald du den Plotter auf ONLINE stellst. Während der Pi die Datei aufbereitet, zeigt das Display „Data processing, please wait“.
 * Bleibt die Seite nach dem Scannen alt oder leer, lade sie neu bzw. schliesse die App ganz und öffne sie erneut.
 
 === Testquadrat und Rahmen ===
@@ -143,7 +143,7 @@ Etikettendruck am selben Gerät läuft während des Schnitts normal weiter.
 |-
 | Auftragsnummer, [Helocut] Dateiname, Grösse, QR-Code || Dein Auftrag wartet auf die Freigabe.
 |-
-| Set plotter to ONLINE || Der Auftrag ist freigegeben. Stelle den Plotter auf ONLINE.
+| Data processing, please wait || Der Auftrag ist freigegeben, die Datei wird aufbereitet. Der Plotter muss ONLINE sein.
 |-
 | Cutting, Dateiname, Fortschritt || Der Plotter schneidet.
 |-

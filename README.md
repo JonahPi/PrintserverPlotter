@@ -79,4 +79,4 @@ python -m unittest plotter.test_svg_to_hpgl plotter.test_jobqueue plotter.test_s
 
 Both plotters work end to end on the fablab Pi: file on the NAS, QR code on the display, release from a phone,
 cut or plot. Open items (calibration along the knife, the direction test cut for the vinyl cutter, power supply,
-blade offset and the acceptance tests) are listed in the FSD, section 7.3.
+blade offset and the acceptance tests) are listed in the FSD, section 8.
