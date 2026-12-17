@@ -32,6 +32,31 @@ class T(unittest.TestCase):
             if self.q.cutting_job is None: return
             time.sleep(0.02)
 
+    def test_pen_plotter_alone_still_links_to_its_own_page(self):
+        from plotter import screens
+        self.q.device, self.q.kind = 'Axidraw', 'drawer'     # the cutter did not start: no group
+        self.add()
+        urls = []
+        real = screens.release_url
+        screens.release_url = lambda *a: urls.append(real(*a)) or urls[-1]
+        try:
+            self.assertEqual(self.c.render()[0][0], 'wait')
+        finally:
+            screens.release_url = real
+        self.assertIn('&dev=axidraw', urls[0])
+
+    def test_cutter_alone_has_no_device_in_its_link(self):
+        from plotter import screens
+        self.add()
+        urls = []
+        real = screens.release_url
+        screens.release_url = lambda *a: urls.append(real(*a)) or urls[-1]
+        try:
+            self.c.render()
+        finally:
+            screens.release_url = real
+        self.assertNotIn('dev=', urls[0])
+
     def test_wrong_and_missing_key_rejected(self):
         self.add(); self.c.render()
         self.assertEqual(self.msg(key='nope')['state'], 'rejected')

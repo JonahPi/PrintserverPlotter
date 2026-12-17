@@ -93,7 +93,7 @@ class T(unittest.TestCase):
             time.sleep(0.05)
         self.assertTrue(self.g.release(2))
 
-    def test_drawing_shows_no_offline_screen(self):
+    def test_drawing_shows_no_processing_screen(self):
         class Slow:
             def send(self, payload, should_stop=lambda: False, on_progress=lambda f: None):
                 while not should_stop(): time.sleep(0.02)
@@ -104,7 +104,7 @@ class T(unittest.TestCase):
         self.ctl.clock = lambda: t[0]
         drop(self.pen, 'b.svg'); pick_up(self.pen)
         self.g.release(1)
-        self.ctl.render(); t[0] += 60                            # longer than the 6 s "offline" delay
+        self.ctl.render(); t[0] += 60                            # the pen plotter never gets the "processing" screen
         sig, _ = self.ctl.render()
         self.assertEqual(sig[0], 'cut')
         os.remove(os.path.join(self.d, 'Cutting', '0001_Axidraw_b.svg'))

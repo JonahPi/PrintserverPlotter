@@ -22,7 +22,6 @@ log = logging.getLogger(__name__)
 TOPIC_RELEASE = 'easyplot/release'
 TOPIC_STATUS = 'easyplot/status'
 ACTIONS = ('start', 'cancel', 'frame', 'testsquare')
-OFFLINE_AFTER_S = 6      # released, but nothing accepted by the plotter for this long
 ERROR_SHOWN_S = 30
 
 
@@ -32,7 +31,6 @@ class PlotController:
         self.key_ttl, self.clock = key_ttl, clock
         self.connected = True                 # broker reachable (set by main)
         self._key = self._key_job = self._key_time = None
-        self._cut_started = None
 
     # ── Key handling (F10): one key, for the head job, single use, 5 min ─────
     def _new_key(self, job):
@@ -103,15 +101,12 @@ class PlotController:
             return ('aux', *aux), screens.make_moving(*aux)
         if q.cutting_job is not None:
             job = q.cutting_job
-            if self._cut_started is None:
-                self._cut_started = now
             name = self._cutting_name(job)
-            if q.cutting_kind == 'cutter' and q.progress == 0 and now - self._cut_started > OFFLINE_AFTER_S:
-                return ('offline', job), screens.make_offline(job, name)
+            if q.cutting_kind == 'cutter' and q.progress == 0:     # still converting the SVG
+                return ('processing', job), screens.make_processing(job, name)
             pct = int(q.progress * 10) * 10
             title = 'Cutting' if q.cutting_kind == 'cutter' else 'Drawing'
             return ('cut', job, pct), screens.make_cutting(job, name, pct / 100, title)
-        self._cut_started = None
         if not q.mounted or not self.connected:
             return ('noconn',), screens.make_no_connection()
         err = q.last_error
@@ -122,7 +117,10 @@ class PlotController:
             job, name, size = waiting[0]
             if self._key_job != job or self.clock() - self._key_time > self.key_ttl:
                 self._new_key(job)
-            device = q.device_of(job) if hasattr(q, 'device_of') else ''
+            if hasattr(q, 'device_of'):                    # several plotters: the group knows the job's device
+                device = q.device_of(job)
+            else:                                          # one queue left (the other did not start): the pen
+                device = q.device if q.kind == 'drawer' else ''   # plotter still needs its own page in the app
             url = screens.release_url(self.base_url, job, self._key, device)
             return ('wait', job, self._key), screens.make_waiting(job, name, size, len(waiting) - 1, url, device)
         self._burn_key()

@@ -35,7 +35,7 @@ class Settings:
     flip_knife: bool = False       # mirror the direction along the knife (the drawing's height)
     flip_roll: bool = False        # mirror the direction along the roll (the drawing's width)
     overlap_mm: float = 1.0
-    blade_offset_mm: float = 0.0   # corner compensation not implemented yet (see FSD 7.2)
+    blade_offset_mm: float = 0.0   # corner compensation not implemented yet (see FSD 8.2)
     flatten_tol_mm: float = 0.05
     exit_mm: float = 10.0          # after a cut the head parks this far beyond the last cut along the roll
 
@@ -58,17 +58,31 @@ def _is_hidden(el):
     return display == 'none' or visibility in ('hidden', 'collapse')
 
 
-def _check_content(root, hidden=False):
+def _norm(s):
+    return ' '.join(s.split()).casefold()
+
+
+def _converted_labels(root):
+    """Text that Inkscape turned into paths: it keeps the string as `aria-label` on the path or group."""
+    return [_norm(el.get('aria-label')) for el in root.iter()
+            if _local(el.tag) not in TEXT_TAGS and el.get('aria-label')]
+
+
+def _check_content(root, hidden=False, labels=None):
     """Reject unsupported content. Text that is invisible (itself or via an ancestor
-    with display:none / visibility:hidden) is ignored; other content is always rejected."""
+    with display:none / visibility:hidden) is ignored, and so is a text that is already in the file
+    as a path (the original Inkscape leaves behind); other content is always rejected."""
+    labels = _converted_labels(root) if labels is None else labels
     for el in root:
         t = _local(el.tag)
-        el_hidden = hidden or _is_hidden(el)
+        left_over = t == 'text' and any(_norm(''.join(el.itertext())) in lab for lab in labels
+                                        if _norm(''.join(el.itertext())))
+        el_hidden = hidden or _is_hidden(el) or left_over
         # A text element with no characters (e.g. an empty Inkscape text box) draws nothing.
         invisible_text = t in TEXT_TAGS and (el_hidden or not ''.join(el.itertext()).strip())
         if t in REJECT_TAGS and not invisible_text:
             raise ConversionError(REJECT_MSG[t])
-        _check_content(el, el_hidden)
+        _check_content(el, el_hidden, labels)
 
 
 def _length_to_mm(v):

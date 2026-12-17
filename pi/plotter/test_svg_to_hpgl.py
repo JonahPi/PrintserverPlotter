@@ -47,6 +47,20 @@ class T(unittest.TestCase):
             hpgl, _ = self.run_(rect + empty)
             self.assertTrue(hpgl.startswith('IN;'), empty)
 
+    def test_text_already_converted_to_a_path_is_ignored(self):
+        """Inkscape keeps the original text next to the path (aria-label) when it converts it."""
+        path = '<path aria-label="Hallo" d="M 10,10 H 50 V 40 H 10 Z"/>'
+        for left in ('<text style="fill:#ffffff"><tspan>Hallo</tspan></text><text/>',
+                     '<text><tspan><tspan dx="1 2">Hallo</tspan></tspan></text>'):
+            h, size = self.run_(path + left)
+            self.assertAlmostEqual(size[0], 40, 2)
+
+    def test_other_text_next_to_a_converted_one_still_rejected(self):
+        path = '<path aria-label="Hallo" d="M 10,10 H 50 V 40 H 10 Z"/>'
+        for text in ('<text>Welt</text>', '<text>Hallo</text><text>Welt</text>'):
+            with self.assertRaisesRegex(ConversionError, 'Convert text to paths'):
+                self.run_(path + text)
+
     def test_visible_text_next_to_hidden_still_rejected(self):
         with self.assertRaisesRegex(ConversionError, 'Convert text to paths'):
             self.run_('<text style="display:none">a</text><text>b</text>')

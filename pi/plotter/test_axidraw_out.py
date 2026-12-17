@@ -35,7 +35,7 @@ class T(unittest.TestCase):
     def test_plots_and_reports_progress(self):
         seen = []
         self.assertTrue(self.r.send(self.job('ok'), on_progress=seen.append))
-        self.assertGreater(seen[0], 0)                  # never 0, so no "offline" screen
+        self.assertGreater(seen[0], 0)                  # never 0, so no "processing" screen
         self.assertEqual(seen[-1], 1.0)
         self.assertTrue(all(0 < f <= 1 for f in seen))
 

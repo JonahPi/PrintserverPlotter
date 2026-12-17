@@ -1,4 +1,4 @@
-"""E-paper screens for the plotter (FSD section 3). All images are 200x200, mode '1'."""
+"""E-paper screens for the plotter (FSD section 4.6). All images are 200x200, mode '1'."""
 import os
 
 import qrcode
@@ -103,14 +103,13 @@ def make_waiting(job, filename, size_mm, others, url, device=''):
     return img
 
 
-def make_offline(job, filename):
+def make_processing(job, filename):
     img, d = _new()
     _title(d, f'Job #{job:04d}')
-    _center(d, 50, 'Set plotter', _font(26, True))
-    _center(d, 82, 'to ONLINE', _font(26, True))
+    _center(d, 50, 'Data processing,', _font(20, True))
+    _center(d, 82, 'please wait', _font(20, True))
     f = _font(12)
     _center(d, 130, _ellipsize(d, filename, f, W - 12), f)
-    _center(d, 160, 'Cutting starts then', _font(12))
     return img
 
 
