@@ -94,7 +94,7 @@ flowchart LR
 | F1 | Pickup | Check a file only after it has finished copying. |
 | F2 | Size | Cut at the real size stored in the SVG. If it has only pixel sizes, assume 96 pixels per inch. |
 | F3 | Content | Cut or draw the path of every visible shape. Ignore colour and line thickness. |
-| F4 | Content | Reject files that contain text, images or clipping masks (the AxiDraw: text and images). The reason file tells the user to convert text to paths. Text that draws nothing is ignored: no characters, `display:none`, `visibility:hidden`, and for the AxiDraw white or unfilled text (the original left by Inkscape's Hershey Text extension). |
+| F4 | Content | Reject files that contain text, images or clipping masks (the AxiDraw: text and images). The reason file tells the user to convert text to paths. Text that draws nothing is ignored: no characters, `display:none`, `visibility:hidden`, for the AxiDraw white or unfilled text (the original left by Inkscape's Hershey Text extension), and for the cutter a text that is already in the file as a path (Inkscape keeps its string as `aria-label` on the path). |
 | F8 | Queue | Queue further files in order of arrival, over both plotters. Each one needs its own release. |
 | F17 | Clean-up | Delete files from **Done** and **Failed** after 7 days. |
 | F20 | Devices | One drop folder and one queue per plotter, one release and one QR code for both. Job numbers are shared. Show the oldest waiting job. Run only one job at a time: a release while one runs is answered with `busy`. Each queue handles only its own files, also after a restart. |
@@ -447,9 +447,13 @@ Stop the service first (`sudo systemctl stop easylabel`) and start it again afte
 
 ## 8. Open items
 
-### 8.1 Waiting for a visit to the fablab (2026-12-16)
+### 8.1 Pending (2026-12-17)
 
-- [ ] **Deploy and publish.** Changes on the PC that are not committed, not on the Pi and not published: the app recommends **75 g** instead of 100 g (`docs/app.js`, cache `easylabel-v16`), and the display shows "Data processing, please wait" (`pi/plotter/screens.py`, `controller.py`, tests). 91 tests passed on the PC. Deploy (A.4), publish (A.5), commit and push.
+- [x] Pi: deployed on 2026-12-17 (75 g is app only; "Data processing, please wait" on the display; pen plotter jobs keep their own app page when the cutter did not start). 93 tests passed on the Pi.
+- [ ] **Publish the app** with the 75 g recommendation (`docs/app.js`, cache `easylabel-v16`; A.5).
+- [ ] Deploy the fix for text left behind after conversion (F4; `svg_to_hpgl.py`, 95 tests pass on the PC). The file `0069_Helocut_drawing.svg` converts to 121 × 39 mm with it.
+- [ ] Commit and push the code changes (`pi/plotter/`, `docs/`).
+- [ ] The cutter's USB converter dropped out again on 2026-12-17 and needed to be replugged; a software reset of the USB port did not help. Fix the power supply (8.3).
 
 ### 8.2 To check on the machines
 
